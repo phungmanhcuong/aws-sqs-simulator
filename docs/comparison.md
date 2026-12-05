@@ -20,22 +20,22 @@ changed afterwards.
 
 | | aws-sqs-simulator | moto 5.2 | LocalStack 3.8.1 |
 |---|---|---|---|
-| Scenarios that agree with real SQS | 32 of 39 | 8 of 39 | 10 of 39 |
-| Calls with the same outcome | 96.7% | 78.1% | 84.0% |
-| Calls with the same fields | 95.1% | 72.5% | 82.0% |
-| Calls with the same values | 95.1% | 68.3% | 77.8% |
-| Calls compared | 306 | 306 | 306 |
+| Scenarios that agree with real SQS | 35 of 40 | 7 of 40 | 10 of 40 |
+| Calls with the same outcome | 99.1% | 80.9% | 87.5% |
+| Calls with the same fields | 98.8% | 75.1% | 85.1% |
+| Calls with the same values | 97.9% | 68.1% | 75.1% |
+| Calls compared | 329 | 329 | 329 |
 
 ## All scenarios
 
 | | aws-sqs-simulator | moto 5.2 | LocalStack 3.8.1 |
 |---|---|---|---|
-| Scenarios that agree with real SQS | 125 of 133 | 33 of 133 | 45 of 133 |
-| Calls with the same outcome | 99.1% | 80.8% | 85.1% |
-| Calls with the same fields | 98.6% | 74.2% | 82.1% |
-| Calls with the same values | 98.5% | 68.5% | 76.6% |
-| Calls with the same outcome and error message | 98.6% | 77.7% | 78.9% |
-| Calls compared | 1055 | 1055 | 1055 |
+| Scenarios that agree with real SQS | 246 of 258 | 40 of 173 | 55 of 173 |
+| Calls with the same outcome | 99.9% | 80.8% | 85.7% |
+| Calls with the same fields | 99.5% | 74.4% | 82.8% |
+| Calls with the same values | 99.0% | 68.4% | 76.2% |
+| Calls with the same outcome and error message | 98.2% | 77.9% | 79.9% |
+| Calls compared | 2024 | 1384 | 1384 |
 
 > [!NOTE]
 > moto and LocalStack cover far more of AWS than this project. The outcome row is the one that says
@@ -55,6 +55,32 @@ changed afterwards.
 | Same outcome | 100.0% | 88.5% | 87.6% |
 | Same fields | 100.0% | 83.2% | 85.0% |
 | Same values | 100.0% | 78.8% | 79.7% |
+
+### 0.2.0 features: move tasks, retention, content rules, batch limits, permissions, high-throughput FIFO (hand-written)
+
+5 scenarios, 81 calls (`tests/fixtures/scenarios/features_0_2.json`).
+
+| | aws-sqs-simulator |
+|---|---|
+| Scenarios that agree | 2 of 5 |
+| Same outcome | 100.0% |
+| Same fields | 95.1% |
+| Same values | 90.1% |
+
+First run of the simulator on this file, before any fix (code `31f115e`): 0 of 5 scenarios, outcome 81.5%, values 66.7%.
+
+### 0.2.0: what the held-out file of 0.1.0 found (hand-written)
+
+5 scenarios, 69 calls (`tests/fixtures/scenarios/fixes_0_2.json`).
+
+| | aws-sqs-simulator |
+|---|---|
+| Scenarios that agree | 4 of 5 |
+| Same outcome | 100.0% |
+| Same fields | 97.1% |
+| Same values | 97.1% |
+
+First run of the simulator on this file, before any fix (code `31f115e`): 1 of 5 scenarios, outcome 78.3%, values 73.9%.
 
 ### Round 1a: standard queues
 
@@ -82,18 +108,57 @@ First run of the simulator on this file, before any fix (code `b97e4b8`): 18 of 
 
 First run of the simulator on this file, before any fix (code `271a011`): 24 of 40 scenarios, outcome 93.7%, values 87.1%.
 
-### Held-out a (scored once, engine not changed afterwards)
+### 0.2.0 round a: move tasks, permissions, FIFO delivery (written by Gemini)
+
+38 scenarios, 265 calls (`tests/fixtures/scenarios/gemini_r2a.json`).
+
+| | aws-sqs-simulator |
+|---|---|
+| Scenarios that agree | 38 of 38 |
+| Same outcome | 100.0% |
+| Same fields | 100.0% |
+| Same values | 100.0% |
+
+First run of the simulator on this file, before any fix (code `c00caf7`): 21 of 38 scenarios, outcome 95.1%, values 90.6%.
+
+### 0.2.0 round b: FIFO attributes, batches, message rules, listing (written by Gemini)
+
+37 scenarios, 225 calls (`tests/fixtures/scenarios/gemini_r2b.json`).
+
+| | aws-sqs-simulator |
+|---|---|
+| Scenarios that agree | 36 of 37 |
+| Same outcome | 100.0% |
+| Same fields | 100.0% |
+| Same values | 99.6% |
+
+First run of the simulator on this file, before any fix (code `c00caf7`): 33 of 37 scenarios, outcome 99.6%, values 97.8%.
+
+### Held-out file of 0.1.0 (a; its first run is its one held-out score; fixed for 0.2.0)
 
 39 scenarios, 306 calls (`tests/fixtures/scenarios/holdout_a.json`).
 
 | | aws-sqs-simulator | moto 5.2 | LocalStack 3.8.1 |
 |---|---|---|---|
-| Scenarios that agree | 32 of 39 | 8 of 39 | 10 of 39 |
-| Same outcome | 96.7% | 78.1% | 84.0% |
-| Same fields | 95.1% | 72.5% | 82.0% |
-| Same values | 95.1% | 68.3% | 77.8% |
+| Scenarios that agree | 38 of 39 | 8 of 39 | 10 of 39 |
+| Same outcome | 100.0% | 78.1% | 84.0% |
+| Same fields | 99.7% | 72.5% | 82.0% |
+| Same values | 99.7% | 68.3% | 77.8% |
 
 First run of the simulator on this file, before any fix (code `e31203a`): 32 of 39 scenarios, outcome 96.7%, values 95.1%.
+
+### Held-out file of 0.2.0 (scored once with the engine frozen; that run is its held-out score)
+
+40 scenarios, 329 calls (`tests/fixtures/scenarios/holdout_b.json`).
+
+| | aws-sqs-simulator | moto 5.2 | LocalStack 3.8.1 |
+|---|---|---|---|
+| Scenarios that agree | 35 of 40 | 7 of 40 | 10 of 40 |
+| Same outcome | 99.1% | 80.8% | 87.5% |
+| Same fields | 98.8% | 75.1% | 85.1% |
+| Same values | 97.9% | 68.1% | 75.1% |
+
+First run of the simulator on this file, before any fix (code `4fd2d4d`): 35 of 40 scenarios, outcome 99.1%, values 97.9%.
 
 ## Reproduce
 
