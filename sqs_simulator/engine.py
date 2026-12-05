@@ -26,6 +26,11 @@ READ_ONLY = ("QueueArn", "ApproximateNumberOfMessages", "ApproximateNumberOfMess
 DEFAULTS = {"VisibilityTimeout": "30", "MaximumMessageSize": "1048576", "MessageRetentionPeriod": "345600",
             "DelaySeconds": "0", "ReceiveMessageWaitTimeSeconds": "0", "SqsManagedSseEnabled": "true"}
 ENTRY_ID = re.compile(r"[A-Za-z0-9_-]{1,80}")
+BAD_CHAR = re.compile("[^\t\n\r\u0020-\ud7ff\ue000-\ufffd\U00010000-\U0010ffff]")
+ALLOWED_CHARS = "#x9 | #xA | #xD | [#x20-#xD7FF] | [#xE000-#xFFFD] | [#x10000-#x10FFFF]"
+BASE64ISH = re.compile(r"[A-Za-z0-9+/=]+")
+ALLOW_FORMAT = ("Invalid value for the parameter RedriveAllowPolicy. Reason: Amazon SQS can't create the redrive allow "
+                "policy, as it\u2019s in an unsupported format.")
 
 
 class SqsError(Exception):
@@ -65,6 +70,8 @@ class Message:
     group: Optional[str] = None
     dedup: Optional[str] = None
     sequence: Optional[str] = None
+    system: dict = field(default_factory=dict)
+    received_at: Optional[float] = None
     receive_count: int = 0
     first_received: Optional[float] = None
     handle: Optional[str] = None
@@ -81,7 +88,7 @@ class Queue:
     modified: float
     messages: list = field(default_factory=list)
     tags: dict = field(default_factory=dict)
-    handles: set = field(default_factory=set)
+    handles: dict = field(default_factory=dict)     # receipt handle -> message id; every handle of a message works
     dedup: dict = field(default_factory=dict)        # dedup id -> (message id, sequence number, until)
     purged: float = -1e18
     sequence: int = 18849496460467696128
@@ -108,6 +115,7 @@ def md5_attributes(attrs: dict) -> str:
 class Engine:
     def __init__(self, clock: Optional[Clock] = None):
         self.queues: dict = {}
+        self.handles: dict = {}        # receipt handle -> queue name, to tell a handle of another queue
         self.clock = clock or Clock()
         self.region = "us-east-1"
 
@@ -126,7 +134,7 @@ class Engine:
             raise SqsError(*NO_QUEUE)
         return q
 
-    def _check_attrs(self, attrs: dict, fifo: bool, creating: bool) -> dict:
+    def _check_attrs(self, attrs: dict, fifo: bool, creating: bool, queue_arn: str = "") -> dict:
         out = {}
         for name, value in attrs.items():
             if name == "FifoQueue" and creating:
@@ -136,8 +144,12 @@ class Engine:
                 if not str(value).lstrip("-").isdigit() or not lo <= int(value) <= hi:
                     raise SqsError("InvalidAttributeValue", f"Invalid value for the parameter {name}.")
                 out[name] = str(int(value))
+            elif name in ("RedrivePolicy", "RedriveAllowPolicy", "Policy") and value == "":
+                out[name] = None                    # an empty string removes the attribute
             elif name == "RedrivePolicy":
-                out[name] = self._redrive(value)
+                out[name] = self._redrive(value, fifo, queue_arn)
+            elif name == "RedriveAllowPolicy":
+                out[name] = self._redrive_allow(value)
             elif name in FREE and (fifo or name not in ("ContentBasedDeduplication", "DeduplicationScope",
                                                          "FifoThroughputLimit")):
                 out[name] = str(value)
@@ -145,14 +157,43 @@ class Engine:
                 raise SqsError("InvalidAttributeName", f"Unknown Attribute {name}.")
         return out
 
-    def _redrive(self, raw: str) -> str:
+    @staticmethod
+    def _redrive_allow(raw: str) -> str:
         try:
             policy = json.loads(raw)
-            arn = policy["deadLetterTargetArn"]
-            count = int(policy["maxReceiveCount"])
+            kind = policy["redrivePermission"]
         except (ValueError, TypeError, KeyError):
+            raise SqsError("InvalidAttributeValue", ALLOW_FORMAT) from None
+        if kind not in ("allowAll", "denyAll", "byQueue"):
+            raise SqsError("InvalidAttributeValue", ALLOW_FORMAT)
+        if kind != "byQueue" and policy.get("sourceQueueArns"):
+            raise invalid(f"Value {raw} for parameter RedriveAllowPolicy is invalid. Reason: Amazon SQS can't create "
+                          "the redrive allow policy. To specify one or more source queue ARNs, you must set "
+                          "redrivePermission to byQueue.")
+        return raw
+
+    def _redrive(self, raw: str, fifo: bool = False, source_arn: str = "") -> str:
+        def bad(reason: str) -> SqsError:
+            return invalid(f"Value {raw} for parameter RedrivePolicy is invalid. Reason: {reason}")
+        try:
+            policy = json.loads(raw)
+            if not isinstance(policy, dict):
+                raise ValueError
+        except (ValueError, TypeError):
             raise SqsError("InvalidAttributeValue", "Invalid value for the parameter RedrivePolicy. Reason: Redrive "
                                                     "policy is not a valid JSON map.") from None
+        if "maxReceiveCount" not in policy:
+            raise bad("Redrive policy does not contain mandatory attribute: maxReceiveCount.")
+        if "deadLetterTargetArn" not in policy:
+            raise bad("Redrive policy does not contain mandatory attribute: deadLetterTargetArn.")
+        arn = str(policy["deadLetterTargetArn"])
+        try:
+            count = int(policy["maxReceiveCount"])
+        except (ValueError, TypeError):
+            raise bad(f"Invalid value for maxReceiveCount: {policy['maxReceiveCount']}, valid values are from 1 to 1000 "
+                      "both inclusive.") from None
+        if not re.fullmatch(r"arn:aws[a-z-]*:sqs:[a-z0-9-]+:\d{12}:[A-Za-z0-9_.-]+", arn):
+            raise bad("Invalid value for deadLetterTargetArn.")
         if arn.split(":")[4:5] != [ACCOUNT]:
             raise invalid(f"Value {raw} for parameter RedrivePolicy is invalid. Reason: Dead-letter target owner should "
                           "be same as the source.")
@@ -162,6 +203,15 @@ class Engine:
         if not 1 <= count <= 1000:
             raise invalid(f"Value {raw} for parameter RedrivePolicy is invalid. Reason: Invalid value for "
                           "maxReceiveCount: " + str(count) + ", valid values are from 1 to 1000 both inclusive.")
+        target = self.queues[arn.rsplit(":", 1)[-1]]
+        if target.fifo != fifo:
+            raise bad("Dead-letter queue must be same type of queue as the source..")
+        allow = json.loads(target.attrs.get("RedriveAllowPolicy") or "{}")
+        kind = allow.get("redrivePermission", "allowAll")
+        if kind == "denyAll" or (kind == "byQueue" and source_arn not in (allow.get("sourceQueueArns") or [])):
+            raise invalid(f"Value RedrivePolicy(maxReceiveCount={count}, deadLetterTargetArn={arn}) for parameter "
+                          "RedrivePolicy is invalid. Reason: The value for the dead-letter queue's RedriveAllowPolicy "
+                          "attribute prevents you from completing this request.")
         return json.dumps({"deadLetterTargetArn": arn, "maxReceiveCount": count}, separators=(",", ":"))
 
     def _counts(self, q: Queue) -> tuple:
@@ -180,14 +230,20 @@ class Engine:
                           "must end with .fifo suffix and be 1 to 80 in length.")
         if not fifo and not re.fullmatch(r"[A-Za-z0-9_-]{1,80}", name):
             raise invalid("Can only include alphanumeric characters, hyphens, or underscores. 1 to 80 in length")
-        checked = self._check_attrs(attrs, fifo, creating=True)
+        arn = f"arn:aws:sqs:{self.region}:{ACCOUNT}:{name}"
+        checked = self._check_attrs(attrs, fifo, creating=True, queue_arn=arn)
+        self._check_tags(p.get("tags") or {}, name, 0, required=False)
         if name in self.queues:
             q = self.queues[name]
             for k, v in checked.items():
                 if q.attrs.get(k, DEFAULTS.get(k)) != v:
                     raise SqsError("QueueAlreadyExists", "A queue already exists with the same name and a different "
                                                          f"value for attribute {k}")
+            if p.get("tags") and dict(p["tags"]) != q.tags:
+                raise SqsError("QueueAlreadyExists", "A queue already exists with the same name and a different value "
+                                                     "for tags ")
             return {"QueueUrl": q.url}
+        checked = {k: v for k, v in checked.items() if v is not None}
         now = self.clock.now()
         q = Queue(name, f"https://sqs.{self.region}.amazonaws.com/{ACCOUNT}/{name}",
                   f"arn:aws:sqs:{self.region}:{ACCOUNT}:{name}", {**DEFAULTS, **checked}, fifo, now, now)
@@ -236,11 +292,16 @@ class Engine:
         for n in names:
             if n not in known:
                 raise SqsError("InvalidAttributeName", f"Unknown Attribute {n}.")
-        return {"Attributes": {n: every[n] for n in names if n in every}}
+        found = {n: every[n] for n in names if n in every}
+        return {"Attributes": found} if found else {}
 
     def op_SetQueueAttributes(self, p):
         q = self._queue(p)
-        q.attrs.update(self._check_attrs(dict(p.get("Attributes") or {}), q.fifo, creating=False))
+        for k, v in self._check_attrs(dict(p.get("Attributes") or {}), q.fifo, creating=False, queue_arn=q.arn).items():
+            if v is None:
+                q.attrs.pop(k, None)
+            else:
+                q.attrs[k] = v
         q.modified = self.clock.now()
         return {}
 
@@ -254,12 +315,32 @@ class Engine:
         q.messages.clear()
         return {}
 
+    @staticmethod
+    def _check_tags(tags: dict, queue: str, existing: int, required: bool = True):
+        if required and not tags:
+            raise SqsError("MissingParameter", "The request must contain the parameter Tags.")
+        for k, v in tags.items():
+            if not 1 <= len(k) <= 128:
+                raise invalid("Tag keys must be between 1 and 128 characters in length.")
+            if len(v) > 256:
+                raise invalid("Tag values must be between 0 and 256 characters in length.")
+            if k.lower().startswith("aws:"):
+                raise invalid("Caller is an end user and not allowed to mutate system tags")
+        if existing + len(tags) > 50:
+            raise invalid(f"Too many tags added for queue {queue}.")
+
     def op_TagQueue(self, p):
-        self._queue(p).tags.update(p["Tags"])
+        q = self._queue(p)
+        self._check_tags(p.get("Tags") or {}, q.name, len(set(q.tags) - set(p.get("Tags") or {})))
+        q.tags.update(p["Tags"])
         return {}
 
     def op_UntagQueue(self, p):
         q = self._queue(p)
+        if not p.get("TagKeys"):
+            raise SqsError("MissingParameter", "The request must contain the parameter TagKeys.")
+        if any(not 1 <= len(k) <= 128 for k in p["TagKeys"]):
+            raise invalid("Tag keys must be between 1 and 128 characters in length.")
         for k in p["TagKeys"]:
             q.tags.pop(k, None)
         return {}
@@ -270,9 +351,15 @@ class Engine:
 
     def op_ListDeadLetterSourceQueues(self, p):
         q = self._queue(p)
-        urls = [s.url for s in self.queues.values()
+        urls = [s.url for _, s in sorted(self.queues.items())
                 if json.loads(s.attrs.get("RedrivePolicy") or "{}").get("deadLetterTargetArn") == q.arn]
-        return {"queueUrls": urls}
+        start = int(p["NextToken"][4:]) if str(p.get("NextToken") or "").startswith("sim-") else 0
+        size = p.get("MaxResults") or len(urls)
+        page = urls[start:start + size]
+        out = {"queueUrls": page} if page else {}
+        if start + size < len(urls):
+            out["NextToken"] = f"sim-{start + size}"
+        return out
 
     # -- sending
     def _send(self, q: Queue, e: dict) -> dict:
@@ -283,23 +370,20 @@ class Engine:
         if delay is not None and not 0 <= delay <= 900:
             raise invalid(f"Value {delay} for parameter DelaySeconds is invalid. Reason: DelaySeconds must be >= 0 and "
                           "<= 900.")
+        found = BAD_CHAR.search(body)
+        if found:
+            raise SqsError("InvalidMessageContents", f"Invalid binary character '#x{ord(found.group()):X}' was found in "
+                           f"the message body, the set of allowed characters is {ALLOWED_CHARS}.")
         attrs = e.get("MessageAttributes") or {}
+        if len(attrs) > 10:
+            raise invalid(f"Number of message attributes [{len(attrs)}] exceeds the allowed maximum [10].")
         for name, a in attrs.items():
-            kind = a.get("DataType", "")
-            base = kind.split(".", 1)[0]
-            if base not in ("String", "Number", "Binary"):
-                raise invalid(f"The type of message (user) attribute '{name}' is invalid. You must use only the "
-                              "following supported type prefixes: Binary, Number, String.")
-            if base == "Binary":
-                if a.get("BinaryValue") in (None, b"", ""):
-                    raise invalid(f"Message (user) attribute '{name}' must contain a non-empty value of type 'Binary'.")
-            elif not a.get("StringValue"):
-                raise invalid(f"Message (user) attribute '{name}' must contain a non-empty value of type 'String'.")
-            elif base == "Number":
-                try:
-                    float(a["StringValue"])
-                except ValueError:
-                    raise invalid(f"Can't cast the value of message (user) attribute '{name}' to a number.") from None
+            self._check_attribute(name, a, "(user) ")
+        system = e.get("MessageSystemAttributes") or {}
+        for name, a in system.items():
+            if name != "AWSTraceHeader":
+                raise invalid(f"Message system attribute name '{name}' is invalid.")
+            self._check_attribute(name, a, "", system=True)
         size = len(body.encode()) + sum(len(n.encode()) + len(a.get("DataType", "")) + len(str(a.get("StringValue") or "").encode())
                                         + len(a.get("BinaryValue") or b"") for n, a in attrs.items())
         if size > int(q.attrs["MaximumMessageSize"]):
@@ -310,6 +394,8 @@ class Engine:
         out = {"MD5OfMessageBody": hashlib.md5(body.encode()).hexdigest()}
         if attrs:
             out["MD5OfMessageAttributes"] = md5_attributes(attrs)
+        if system:
+            out["MD5OfMessageSystemAttributes"] = md5_attributes(system)
         if q.fifo:
             if not group:
                 raise SqsError("MissingParameter", "The request must contain the parameter MessageGroupId.")
@@ -330,6 +416,7 @@ class Engine:
                           "parameter that is not valid for this queue type.")
         wait = delay if delay is not None else int(q.attrs["DelaySeconds"])
         m = Message(str(uuid.uuid4()), body, {k: dict(v) for k, v in attrs.items()}, now, now + wait, group, dedup)
+        m.system = {k: dict(v) for k, v in system.items()}
         out["MessageId"] = m.message_id
         if q.fifo:
             q.sequence += 256
@@ -338,6 +425,67 @@ class Engine:
             out["SequenceNumber"] = m.sequence
         q.messages.append(m)
         return out
+
+    @staticmethod
+    def _check_attribute(name: str, a: dict, user: str, system: bool = False):
+        what = f"Message {user}attribute" if not system else "Message system attribute"
+        if not system:
+            if name == "":
+                raise invalid("The request must contain non-empty message (user) attribute names.")
+            if len(name.encode()) > 256:
+                raise invalid("Message (user) attribute name must be shorter than 256 bytes.")
+            odd = re.search(r"[^A-Za-z0-9_.-]", name)
+            if odd:
+                raise invalid("Message (user) attribute name contains invalid non-alphanumeric character "
+                              f"'#x{ord(odd.group()):X}'. You can use only alphanumeric characters, hyphens (-), "
+                              "underscores (_), or periods (.).")
+            if name.lower().startswith(("aws.", "amazon")):
+                raise invalid("You can't use message attribute names beginning with 'AWS.' or 'Amazon'. These strings "
+                              "are reserved for internal use.")
+            if name.startswith("."):
+                raise invalid("Message (user) attribute name must not begin with character '.'.")
+            if name.endswith("."):
+                raise invalid("Message (user) attribute name must not end with character '.'.")
+            if ".." in name:
+                raise invalid("Message (user) attribute name must not have successive '.' characters.")
+        kind = a.get("DataType", "")
+        if kind == "":
+            raise invalid(f"{what} '{name}' must contain a non-empty attribute type.")
+        base = kind.split(".", 1)[0]
+        if base not in ("String", "Number", "Binary") or kind.endswith("."):
+            raise invalid(f"The type of message {user}attribute '{name}' is invalid. You must use only the "
+                          "following supported type prefixes: Binary, Number, String.")
+        text, binary = a.get("StringValue"), a.get("BinaryValue")
+        if text is not None and binary is not None:
+            raise invalid(f"{what} '{name}' must have a single value.")
+        if base == "Binary":
+            if text is not None:
+                raise invalid(f"{what} '{name}' with type 'Binary' must use field 'Binary'.")
+            if binary in (None, b"", ""):
+                raise invalid(f"{what} '{name}' must contain a non-empty value of type 'Binary'.")
+            return
+        if binary is not None:
+            raise invalid(f"{what} '{name}' with type '{base}' must use field 'String'.")
+        if not text:
+            raise invalid(f"{what} '{name}' must contain a non-empty value of type '{base}'.")
+        found = BAD_CHAR.search(text)
+        if found:
+            raise invalid(f"{what} '{name}' value contains invalid binary character '#x{ord(found.group()):X}'. You must "
+                          f"use only the following supported characters: {ALLOWED_CHARS}.")
+        if base == "Number" and not system:
+            import decimal
+            try:
+                number = decimal.Decimal(text)
+                if not number.is_finite():
+                    raise decimal.InvalidOperation
+            except decimal.InvalidOperation:
+                raise invalid(f"Can't cast the value of message (user) attribute '{name}' to a number.") from None
+            if len(number.as_tuple().digits) > 38:
+                raise invalid(f"Message (user) attribute '{name}' number value [{text}] must contain fewer than 38 "
+                              "precision digits.")
+            if number != 0 and not decimal.Decimal("1e-128") <= abs(number) < decimal.Decimal("1e126"):
+                raise invalid(f"Message (user) attribute '{name}' number value [{text}] must be between 10^-128 and "
+                              "10^126.")
 
     def op_SendMessage(self, p):
         return self._send(self._queue(p), p)
@@ -384,7 +532,8 @@ class Engine:
         def one(e):
             r = self._send(q, e)
             return {"MessageId": r["MessageId"], "MD5OfMessageBody": r["MD5OfMessageBody"],
-                    **{k: r[k] for k in ("MD5OfMessageAttributes", "SequenceNumber") if k in r}}
+                    **{k: r[k] for k in ("MD5OfMessageAttributes", "MD5OfMessageSystemAttributes", "SequenceNumber")
+                       if k in r}}
 
         return self._each(self._batch(p, "SendMessage"), one)
 
@@ -416,8 +565,10 @@ class Engine:
             m.receive_count += 1
             m.first_received = m.first_received or now
             m.visible_at = now + timeout
+            m.received_at = now
             m.handle = "sqssim" + secrets.token_urlsafe(48)
-            q.handles.add(m.handle)
+            q.handles[m.handle] = m.message_id
+            self.handles[m.handle] = q.name
             row = {"MessageId": m.message_id, "ReceiptHandle": m.handle, "MD5OfBody": hashlib.md5(m.body.encode()).hexdigest(),
                    "Body": m.body}
             every = {"SenderId": ACCOUNT, "ApproximateFirstReceiveTimestamp": str(int(m.first_received * 1000)),
@@ -426,11 +577,13 @@ class Engine:
                 every.update(MessageDeduplicationId=m.dedup, MessageGroupId=m.group, SequenceNumber=m.sequence)
             elif m.group:
                 every["MessageGroupId"] = m.group
+            if "AWSTraceHeader" in m.system:
+                every["AWSTraceHeader"] = m.system["AWSTraceHeader"].get("StringValue")
             attrs = every if "All" in system else {k: every[k] for k in every if k in system}
             if attrs:
                 row["Attributes"] = attrs
             chosen = {k: v for k, v in m.attributes.items()
-                      if any(w in ("All", ".*", k) or (w.endswith(".*") and k.startswith(w[:-1])) for w in wanted)}
+                      if any(w in ("All", ".*", k) or (w.endswith(".*") and k.startswith(w[:-2])) for w in wanted)}
             if chosen:
                 row["MD5OfMessageAttributes"] = md5_attributes(chosen)
                 row["MessageAttributes"] = {k: {("BinaryValue" if "BinaryValue" in v and v["DataType"].startswith("Binary")
@@ -466,10 +619,18 @@ class Engine:
         return picked
 
     def _by_handle(self, q: Queue, handle: str, quoted: bool) -> Optional[Message]:
+        """The message a receipt handle belongs to, or None when it is gone. On real SQS every handle a message was
+        received with keeps working, also after the message was received again."""
+        if handle == "":
+            raise SqsError("MissingParameter", "The request must contain the parameter ReceiptHandle.")
         if handle not in q.handles:
+            if handle in self.handles:
+                raise SqsError("ReceiptHandleIsInvalid", f"The receipt handle \"{handle}\" is not valid for this "
+                               "queue.", 404)
             raise SqsError("ReceiptHandleIsInvalid", f"The input receipt handle \"{handle}\" is not a valid receipt "
-                           "handle." if quoted else "The input receipt handle is invalid.", 404)
-        return next((m for m in q.messages if m.handle == handle), None)
+                           "handle." if quoted and BASE64ISH.fullmatch(handle) else "The input receipt handle is invalid.",
+                           404)
+        return next((m for m in q.messages if m.message_id == q.handles[handle]), None)
 
     def op_DeleteMessage(self, p):
         q = self._queue(p)
@@ -488,10 +649,14 @@ class Engine:
             raise invalid(f"Value {timeout} for parameter VisibilityTimeout is invalid. Reason: VisibilityTimeout must "
                           "be an integer between 0 and 43200.")
         m = self._by_handle(q, handle, quoted)
-        if m is None or m.visible_at <= self.clock.now():
+        if m is None:
             raise SqsError("InvalidParameterValue", f"Value {handle} for parameter ReceiptHandle is invalid. Reason: "
                            "Message does not exist or is not available for visibility timeout change.")
-        m.visible_at = self.clock.now() + timeout
+        now = self.clock.now()
+        if timeout and m.received_at is not None and now - m.received_at + timeout > 43200:
+            raise invalid(f"Value {timeout} for parameter VisibilityTimeout is invalid. Reason: Total VisibilityTimeout "
+                          "for the message is beyond the limit [43200 seconds].")
+        m.visible_at = now + timeout
 
     def op_ChangeMessageVisibility(self, p):
         self._change(self._queue(p), p["ReceiptHandle"], p["VisibilityTimeout"], quoted=False)

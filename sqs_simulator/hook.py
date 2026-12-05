@@ -24,7 +24,7 @@ _ID = "aws-sqs-simulator"
 class Simulator:
     """In-memory SQS for every boto3 / botocore SQS client in the process.
 
-        with Simulator() as s3sim:
+        with Simulator() as sim:
             boto3.client("sqs").create_queue(QueueName="jobs")
     """
 
