@@ -1,0 +1,141 @@
+{
+ "files": {
+  "base.json": {
+   "scenarios": 17,
+   "steps": 113,
+   "targets": {
+    "sim": {
+     "agree": 17,
+     "outcome": 1.0,
+     "keys": 1.0,
+     "values": 1.0,
+     "message": 1.0
+    },
+    "moto": {
+     "agree": 4,
+     "outcome": 0.885,
+     "keys": 0.8319,
+     "values": 0.7876,
+     "message": 0.823
+    },
+    "localstack": {
+     "agree": 4,
+     "outcome": 0.8761,
+     "keys": 0.8496,
+     "values": 0.7965,
+     "message": 0.823
+    }
+   }
+  },
+  "gemini_r1a.json": {
+   "scenarios": 37,
+   "steps": 350,
+   "targets": {
+    "sim": {
+     "agree": 36,
+     "outcome": 1.0,
+     "keys": 1.0,
+     "values": 0.9971,
+     "message": 0.9971
+    },
+    "moto": {
+     "agree": 12,
+     "outcome": 0.7457,
+     "keys": 0.7029,
+     "values": 0.6371,
+     "message": 0.6914
+    },
+    "localstack": {
+     "agree": 12,
+     "outcome": 0.7743,
+     "keys": 0.7429,
+     "values": 0.6943,
+     "message": 0.6971
+    }
+   }
+  },
+  "gemini_r1b.json": {
+   "scenarios": 40,
+   "steps": 286,
+   "targets": {
+    "sim": {
+     "agree": 40,
+     "outcome": 1.0,
+     "keys": 1.0,
+     "values": 1.0,
+     "message": 1.0
+    },
+    "moto": {
+     "agree": 9,
+     "outcome": 0.8811,
+     "keys": 0.7727,
+     "values": 0.7063,
+     "message": 0.8741
+    },
+    "localstack": {
+     "agree": 19,
+     "outcome": 0.9476,
+     "keys": 0.9056,
+     "values": 0.8287,
+     "message": 0.8916
+    }
+   }
+  },
+  "holdout_a.json": {
+   "scenarios": 39,
+   "steps": 306,
+   "targets": {
+    "sim": {
+     "agree": 32,
+     "outcome": 0.9673,
+     "keys": 0.951,
+     "values": 0.951,
+     "message": 0.9542
+    },
+    "moto": {
+     "agree": 8,
+     "outcome": 0.781,
+     "keys": 0.7255,
+     "values": 0.683,
+     "message": 0.768
+    },
+    "localstack": {
+     "agree": 10,
+     "outcome": 0.8399,
+     "keys": 0.8203,
+     "values": 0.7778,
+     "message": 0.7843
+    }
+   }
+  }
+ },
+ "first_runs": {
+  "gemini_r1a.json": {
+   "code": "b97e4b8",
+   "sim": {
+    "agree": 18,
+    "outcome": 0.831,
+    "keys": 0.78,
+    "values": 0.766
+   }
+  },
+  "gemini_r1b.json": {
+   "code": "271a011",
+   "sim": {
+    "agree": 24,
+    "outcome": 0.937,
+    "keys": 0.92,
+    "values": 0.871
+   }
+  },
+  "holdout_a.json": {
+   "code": "e31203a",
+   "sim": {
+    "agree": 32,
+    "outcome": 0.967,
+    "keys": 0.951,
+    "values": 0.951
+   }
+  }
+ }
+}

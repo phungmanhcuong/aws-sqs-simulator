@@ -19,6 +19,18 @@ Any operation outside the [reference](reference.md) raises `NotSimulated`: permi
 | In-flight limits, throughput limits | none |
 | Messages | Error codes follow the recordings; messages are exact for the recorded cases and may differ in wording elsewhere |
 
+## Differences the held-out scenarios found
+
+The held-out file was scored once and the engine was not changed afterwards, so these remain (7 of 39 scenarios):
+
+| Topic | Real SQS | The simulator |
+|---|---|---|
+| Receipt handles on FIFO queues | only the newest handle of a message works: `DeleteMessage` with an older one is `InvalidParameterValue`, and `ChangeMessageVisibility` on a message that is visible again is refused | every handle keeps working, as on standard queues |
+| `ReceiveRequestAttemptId` | invalid once the visibility timeout of the first attempt has passed or was changed | still returns the same messages while they are in flight |
+| `FifoQueue` on a standard queue | `CreateQueue` with `FifoQueue=false` and `GetQueueAttributes` naming `FifoQueue` answer "Unknown Attribute FifoQueue." | accepted |
+| `GetQueueUrl` with `QueueOwnerAWSAccountId` of another account | HTTP 404 `InvalidAddress` | the parameter is ignored |
+| `ListDeadLetterSourceQueues` after the target's `RedriveAllowPolicy` was tightened | no longer lists the source | still lists it |
+
 ## What "checked against real SQS" covers
 
 The recordings are the scenarios in `tests/fixtures/scenarios`: what is in them is checked; what is not is the

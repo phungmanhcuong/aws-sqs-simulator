@@ -114,6 +114,13 @@ supplies what SQS would have answered. Details: [how it works](docs/how-it-works
 The same scenarios, run on real SQS and on each emulator ([method and every number](docs/comparison.md)):
 
 <!-- scores -->
+Held-out scenarios (39 scenarios, 306 calls; the engine was frozen before they were written and not changed after):
+
+| | aws-sqs-simulator | moto 5.2 | LocalStack 3.8.1 |
+|---|---|---|---|
+| Scenarios that agree with real SQS | 32 of 39 | 8 of 39 | 10 of 39 |
+| Calls with the same outcome (success, or the same error) | 96.7% | 78.1% | 84.0% |
+| Calls with the same response fields and values | 95.1% | 68.3% | 77.8% |
 <!-- /scores -->
 
 > [!NOTE]

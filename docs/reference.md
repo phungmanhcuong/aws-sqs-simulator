@@ -23,7 +23,7 @@ Only the `sqs` service is served. Other services' clients are not touched.
 | Tags | `TagQueue`, `UntagQueue`, `ListQueueTags` |
 | Sending | `SendMessage`, `SendMessageBatch` |
 | Receiving | `ReceiveMessage`, `DeleteMessage`, `DeleteMessageBatch`, `ChangeMessageVisibility`, `ChangeMessageVisibilityBatch` |
-| Dead-letter queues | `RedrivePolicy`, `ListDeadLetterSourceQueues` |
+| Dead-letter queues | `ListDeadLetterSourceQueues` (and the redrive attributes of `SetQueueAttributes`) |
 
 Any other operation raises `NotSimulated`.
 
