@@ -196,7 +196,8 @@ def mask(record: dict) -> dict:
         for real_name, ph in names.items():
             s = s.replace(real_name, ph)
         s = re.sub(PREFIX + r"[0-9a-f]{10}-", PREFIX + "<run>-", s)
-        return ACCOUNT.sub("<account>", s)
+        # the endpoint host of a queue URL belongs to the target (AWS, an emulator's port), not to the behaviour
+        return QUEUE_HOST.sub("<endpoint>/", ACCOUNT.sub("<account>", s))
 
     def walk(v, key=None, parent=None):
         if isinstance(v, dict):
@@ -248,6 +249,7 @@ def _keys(v, prefix="") -> set:
     return set()
 
 
+QUEUE_HOST = re.compile(r"https?://[^/\s\"]+/(?=<account>/)")
 UNORDERED = ("TagSet", "Deleted", "Errors", "QueueUrls", "queueUrls")      # lists whose order real S3 does not keep
 
 
