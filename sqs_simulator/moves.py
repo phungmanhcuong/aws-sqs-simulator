@@ -161,8 +161,8 @@ class Moves:
         left = [s for s in policy.get("Statement", []) if s.get("Sid") != p["Label"]]
         if len(left) == len(policy.get("Statement", [])):
             raise invalid(f"Value {p['Label']} for parameter Label is invalid. Reason: can't find label.")
-        if left:
-            policy["Statement"] = left
+        if left:                  # SQS writes the policy in its own form when it rewrites it (one recording)
+            policy = {"Version": "2008-10-17", "Id": policy.get("Id", ""), "Statement": left}
             q.attrs["Policy"] = json.dumps(policy, separators=(",", ":"))
         else:
             q.attrs.pop("Policy", None)

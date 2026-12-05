@@ -109,6 +109,23 @@ def attribute_bytes(attrs: dict) -> int:
     return total
 
 
+def _normalise_policy(text: str) -> str:
+    """A queue policy as SQS gives it back: an account id as principal becomes that account's root ARN."""
+    try:
+        doc = json.loads(text)
+    except ValueError:
+        return text
+    changed = False
+    for st in doc.get("Statement") or [] if isinstance(doc, dict) else []:
+        aws = (st.get("Principal") or {}).get("AWS") if isinstance(st.get("Principal"), dict) else None
+        if isinstance(aws, str) and re.fullmatch(r"\d{12}", aws):
+            st["Principal"]["AWS"], changed = f"arn:aws:iam::{aws}:root", True
+        elif isinstance(aws, list) and any(isinstance(a, str) and re.fullmatch(r"\d{12}", a) for a in aws):
+            st["Principal"]["AWS"] = [f"arn:aws:iam::{a}:root" if re.fullmatch(r"\d{12}", str(a)) else a for a in aws]
+            changed = True
+    return json.dumps(doc, separators=(",", ":")) if changed else text
+
+
 def _receive_shape(p: dict) -> str:
     """What a retried receive must repeat to be the same receive: every parameter but the wait."""
     return json.dumps({k: v for k, v in p.items() if k not in ("QueueUrl", "WaitTimeSeconds", "ReceiveRequestAttemptId")},
@@ -168,11 +185,16 @@ class Engine(Moves):
         for name, value in attrs.items():
             if name == "FifoQueue" and creating and fifo:
                 continue
+            if name == "FifoQueue" and fifo and not creating:
+                raise SqsError("InvalidAttributeValue", "Invalid value for the parameter FifoQueue. Reason: Modifying "
+                                                        "queue type is not supported.")
             if name in RANGES:
                 lo, hi = RANGES[name]
                 if not str(value).lstrip("-").isdigit() or not lo <= int(value) <= hi:
                     raise SqsError("InvalidAttributeValue", f"Invalid value for the parameter {name}.")
                 out[name] = str(int(value))
+            elif name == "Policy" and value != "":
+                out[name] = _normalise_policy(str(value))
             elif name in ("RedrivePolicy", "RedriveAllowPolicy", "Policy") and value == "":
                 out[name] = None                    # an empty string removes the attribute
             elif name == "RedrivePolicy":
@@ -322,7 +344,7 @@ class Engine(Moves):
         return {"QueueUrl": q.url}
 
     def op_ListQueues(self, p):
-        if p.get("MaxResults") is not None and not 1 <= p["MaxResults"] <= 1000:
+        if p.get("MaxResults") is not None and not 0 <= p["MaxResults"] <= 1000:      # 0 counts as not given
             raise invalid("Value for parameter MaxResults is invalid. Reason: MaxResults must be an integer between 1 "
                           "and 1000.")
         prefix = p.get("QueueNamePrefix") or ""

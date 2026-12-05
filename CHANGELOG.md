@@ -3,6 +3,13 @@
 All notable changes to this project are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the project uses [Semantic Versioning](https://semver.org/).
 
+## [Unreleased]
+
+### Fixed
+- Found by the 0.2.0 held-out file, each recorded on real SQS: `FifoQueue` in `SetQueueAttributes` on a FIFO queue
+  ("Modifying queue type is not supported"); `ListQueues` with `MaxResults` 0; an account id as policy principal
+  reads back as its root ARN; a policy rewritten by `RemovePermission` takes SQS's own form.
+
 ## [0.2.0] - 2026-12-05
 
 ### Added
