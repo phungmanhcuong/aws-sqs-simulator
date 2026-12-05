@@ -1,0 +1,152 @@
+"""Message move tasks (redrive from a dead-letter queue), permissions, and retention of messages on the clock."""
+from __future__ import annotations
+
+import base64
+import copy
+import json
+import uuid
+
+ACTIONS = ("SendMessage", "ReceiveMessage", "DeleteMessage", "ChangeMessageVisibility", "GetQueueAttributes",
+           "GetQueueUrl", "ListDeadLetterSourceQueues", "PurgeQueue", "ListQueueTags", "*")
+
+
+class Moves:
+    # -------------------------------------------------------------------------------------- message move tasks
+    def _queue_by_arn(self, arn: str):
+        name = str(arn).rsplit(":", 1)[-1]
+        q = self.queues.get(name)
+        if q is None or q.arn != arn:
+            from .engine import NO_QUEUE, SqsError
+            raise SqsError(*NO_QUEUE)
+        return q
+
+    def _is_dead_letter_queue(self, q) -> bool:
+        for other in self.queues.values():
+            policy = json.loads(other.attrs.get("RedrivePolicy") or "{}")
+            if policy.get("deadLetterTargetArn") == q.arn:
+                return True
+        return False
+
+    def op_StartMessageMoveTask(self, p):
+        from .engine import invalid
+        source = self._queue_by_arn(p["SourceArn"])
+        if not self._is_dead_letter_queue(source):
+            raise invalid("Source queue must be configured as a Dead Letter Queue.")
+        rate = p.get("MaxNumberOfMessagesPerSecond")
+        if rate is not None and not 1 <= rate <= 500:
+            raise invalid("Value for parameter MaxNumberOfMessagesPerSecond is invalid. Reason: You must enter a number "
+                          "that's between 1 and 500.")
+        self._settle_moves()
+        tasks = self.__dict__.setdefault("move_tasks", [])
+        if any(t["SourceArn"] == source.arn and t["Status"] == "RUNNING" for t in tasks):
+            raise invalid("There is already a task running. Only one active task is allowed for a source queue arn at "
+                          "a given time.")
+        destination = self._queue_by_arn(p["DestinationArn"]) if p.get("DestinationArn") else None
+        handle = base64.b64encode(json.dumps({"taskId": str(uuid.uuid4()), "sourceArn": source.arn},
+                                             separators=(",", ":")).encode()).decode()
+        moving = list(source.messages)
+        destination = destination
+        task = {"TaskHandle": handle, "Status": "RUNNING", "SourceArn": source.arn,
+                **({"DestinationArn": destination.arn} if destination else {}),
+                **({"MaxNumberOfMessagesPerSecond": rate} if rate is not None else {}),
+                "ApproximateNumberOfMessagesMoved": 0, "ApproximateNumberOfMessagesToMove": len(moving),
+                "StartedTimestamp": int(self.clock.now() * 1000)}
+        task["_ends"] = self.clock.now() + max(5.0, len(moving) / (rate or 500))    # real tasks take seconds
+        tasks.append(task)
+        return {"TaskHandle": handle}
+
+    def _settle_moves(self):
+        """Finish the move tasks whose time has come: each message goes, as a new message, to the destination or back to
+        the queue it came from."""
+        for task in self.__dict__.get("move_tasks", []):
+            if task["Status"] != "RUNNING" or self.clock.now() < task["_ends"]:
+                continue
+            self._finish_move(task)
+
+    def _finish_move(self, task):
+        source = self.queues.get(task["SourceArn"].rsplit(":", 1)[-1])
+        destination = self.queues.get(task["DestinationArn"].rsplit(":", 1)[-1]) if task.get("DestinationArn") else None
+        for m in list(source.messages) if source else []:
+            target = destination or (self._queue_by_arn(m.source_arn) if m.source_arn else None)
+            if target is None:
+                continue
+            source.messages.remove(m)
+            copy_ = copy.copy(m)
+            copy_.message_id, copy_.receive_count, copy_.first_received = str(uuid.uuid4()), 0, None
+            copy_.source_arn, copy_.visible_at, copy_.handle = None, self.clock.now(), None
+            copy_.sent = self.clock.now()
+            target.messages.append(copy_)
+            task["ApproximateNumberOfMessagesMoved"] += 1
+        task["Status"] = "COMPLETED"
+
+    def op_ListMessageMoveTasks(self, p):
+        from .engine import invalid
+        if p.get("MaxResults") is not None and not 1 <= p["MaxResults"] <= 10:
+            raise invalid("Value for parameter MaxResults is invalid. Reason: You must enter a number that's between 1 "
+                          "and 10.")
+        self._settle_moves()
+        source = self._queue_by_arn(p["SourceArn"])
+        rows = [t for t in self.__dict__.get("move_tasks", []) if t["SourceArn"] == source.arn]
+        rows = sorted(rows, key=lambda t: -t["StartedTimestamp"])[:p.get("MaxResults", 1)]
+        out = []
+        for t in rows:
+            row = {k: v for k, v in t.items() if (k != "TaskHandle" or t["Status"] == "RUNNING") and not k.startswith("_")}
+            out.append(row)
+        return {"Results": out} if out else {}
+
+    def op_CancelMessageMoveTask(self, p):
+        from .engine import invalid
+        self._settle_moves()
+        task = next((t for t in self.__dict__.get("move_tasks", []) if t["TaskHandle"] == p["TaskHandle"]), None)
+        if task is None:
+            try:
+                json.loads(base64.b64decode(p["TaskHandle"], validate=True))
+            except (ValueError, TypeError):
+                raise invalid("Value for parameter TaskHandle is invalid.") from None
+            raise invalid("Value for parameter TaskHandle is invalid.")
+        if task["Status"] != "RUNNING":
+            raise invalid("Only active tasks can be cancelled.")
+        task["Status"] = "CANCELLING"
+        return {"ApproximateNumberOfMessagesMoved": task["ApproximateNumberOfMessagesMoved"]}
+
+    # -------------------------------------------------------------------------------------- permissions
+    def op_AddPermission(self, p):
+        from .engine import ACCOUNT, invalid
+        q = self._queue(p)
+        for action in p["Actions"]:
+            if action not in ACTIONS:
+                raise invalid(f"Value SQS:{action} for parameter ActionName is invalid. Reason: Please refer to the "
+                              "appropriate WSDL for a list of valid actions.")
+        others = [a for a in p["AWSAccountIds"] if a != ACCOUNT]
+        if others:          # real SQS checks that each account exists; only this account is known here
+            raise invalid(f"Value [{', '.join(others)}] for parameter PrincipalId is invalid. Reason: Unable to verify.")
+        policy = json.loads(q.attrs.get("Policy") or '{"Version":"2012-10-17","Id":"' + q.arn + '/SQSDefaultPolicy","Statement":[]}')
+        if any(s.get("Sid") == p["Label"] for s in policy["Statement"]):
+            raise invalid(f"Value {p['Label']} for parameter Label is invalid. Reason: Already exists.")
+        policy["Statement"].append({"Sid": p["Label"], "Effect": "Allow",
+                                    "Principal": {"AWS": [f"arn:aws:iam::{a}:root" for a in p["AWSAccountIds"]]},
+                                    "Action": [f"SQS:{a}" for a in p["Actions"]], "Resource": q.arn})
+        q.attrs["Policy"] = json.dumps(policy, separators=(",", ":"))
+        return {}
+
+    def op_RemovePermission(self, p):
+        from .engine import invalid
+        q = self._queue(p)
+        policy = json.loads(q.attrs.get("Policy") or '{"Statement":[]}')
+        left = [s for s in policy.get("Statement", []) if s.get("Sid") != p["Label"]]
+        if len(left) == len(policy.get("Statement", [])):
+            raise invalid(f"Value {p['Label']} for parameter Label is invalid. Reason: can't find label.")
+        if left:
+            policy["Statement"] = left
+            q.attrs["Policy"] = json.dumps(policy, separators=(",", ":"))
+        else:
+            q.attrs.pop("Policy", None)
+        return {}
+
+    # -------------------------------------------------------------------------------------- retention
+    def _expire(self, q):
+        """Messages older than the queue's MessageRetentionPeriod are gone, as on SQS."""
+        self._settle_moves()
+        keep = float(q.attrs.get("MessageRetentionPeriod", 345600))
+        now = self.clock.now()
+        q.messages[:] = [m for m in q.messages if now - m.sent < keep]

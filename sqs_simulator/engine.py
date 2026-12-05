@@ -14,6 +14,8 @@ import uuid
 from dataclasses import dataclass, field
 from typing import Optional
 
+from .moves import Moves
+
 ACCOUNT = "123456789012"
 NO_QUEUE = ("AWS.SimpleQueueService.NonExistentQueue", "The specified queue does not exist.")
 RANGES = {"VisibilityTimeout": (0, 43200), "DelaySeconds": (0, 900), "MaximumMessageSize": (1024, 1048576),
@@ -77,6 +79,7 @@ class Message:
     receive_count: int = 0
     first_received: Optional[float] = None
     handle: Optional[str] = None
+    delivery: set = field(default_factory=set)     # the receipt handles of the current delivery (FIFO)
 
 
 @dataclass
@@ -97,6 +100,15 @@ class Queue:
     attempts: dict = field(default_factory=dict)    # ReceiveRequestAttemptId -> ids of the messages it returned
 
 
+def attribute_bytes(attrs: dict) -> int:
+    """What message attributes add to a message's size: names, types and values."""
+    total = 0
+    for name, a in attrs.items():
+        value = a.get("StringValue") if a.get("StringValue") is not None else a.get("BinaryValue", b"")
+        total += len(name.encode()) + len(a.get("DataType", "").encode()) + len(value if isinstance(value, bytes) else str(value).encode())
+    return total
+
+
 def md5_attributes(attrs: dict) -> str:
     """MD5 of message attributes as SQS computes it: name, type and value, each with a 4-byte length, in name order."""
     buf = b""
@@ -115,7 +127,7 @@ def md5_attributes(attrs: dict) -> str:
     return hashlib.md5(buf).hexdigest()
 
 
-class Engine:
+class Engine(Moves):
     def __init__(self, clock: Optional[Clock] = None):
         self.queues: dict = {}
         self.handles: dict = {}        # receipt handle -> queue name, to tell a handle of another queue
@@ -135,12 +147,13 @@ class Engine:
         q = self.queues.get(url.rstrip("/").rsplit("/", 1)[-1])
         if q is None:
             raise SqsError(*NO_QUEUE)
+        self._expire(q)
         return q
 
     def _check_attrs(self, attrs: dict, fifo: bool, creating: bool, queue_arn: str = "") -> dict:
         out = {}
         for name, value in attrs.items():
-            if name == "FifoQueue" and creating:
+            if name == "FifoQueue" and creating and fifo:
                 continue
             if name in RANGES:
                 lo, hi = RANGES[name]
@@ -174,6 +187,10 @@ class Engine:
             raise SqsError("InvalidAttributeValue", ALLOW_FORMAT) from None
         if kind not in ("allowAll", "denyAll", "byQueue"):
             raise SqsError("InvalidAttributeValue", ALLOW_FORMAT)
+        if kind == "byQueue" and not policy.get("sourceQueueArns"):
+            raise invalid(f"Value {raw} for parameter RedriveAllowPolicy is invalid. Reason: Amazon SQS can't create "
+                          "the redrive allow policy. When you specify the byQueue permission type, you must also specify "
+                          "one or more sourceQueueArns values.")
         if kind != "byQueue" and policy.get("sourceQueueArns"):
             raise invalid(f"Value {raw} for parameter RedriveAllowPolicy is invalid. Reason: Amazon SQS can't create "
                           "the redrive allow policy. To specify one or more source queue ARNs, you must set "
@@ -275,12 +292,19 @@ class Engine:
         return {}
 
     def op_GetQueueUrl(self, p):
+        owner = p.get("QueueOwnerAWSAccountId")
+        if owner is not None and owner != ACCOUNT:
+            raise SqsError("InvalidAddress", f"The address https://sqs.{self.region}.amazonaws.com/ is not valid for this "
+                                             "endpoint.", 404)
         q = self.queues.get(p["QueueName"])
         if q is None:
             raise SqsError(*NO_QUEUE)
         return {"QueueUrl": q.url}
 
     def op_ListQueues(self, p):
+        if p.get("MaxResults") is not None and not 1 <= p["MaxResults"] <= 1000:
+            raise invalid("Value for parameter MaxResults is invalid. Reason: MaxResults must be an integer between 1 "
+                          "and 1000.")
         prefix = p.get("QueueNamePrefix") or ""
         urls = [q.url for n, q in sorted(self.queues.items()) if n.startswith(prefix)]
         return {"QueueUrls": urls} if urls else {}
@@ -305,7 +329,10 @@ class Engine:
             return {"Attributes": every}
         known = set(every) | set(RANGES) | FREE | set(READ_ONLY) | {"FifoQueue"}
         for n in names:
-            if n not in known:
+            if not q.fifo and n in ("DeduplicationScope", "FifoThroughputLimit"):
+                raise SqsError("InvalidAttributeName", f"The request includes the {n} attribute, which is only valid for "
+                                                       "FIFO queues.")
+            if n not in known or (not q.fifo and n in ("FifoQueue", "ContentBasedDeduplication")):
                 raise SqsError("InvalidAttributeName", f"Unknown Attribute {n}.")
         found = {n: every[n] for n in names if n in every}
         return {"Attributes": found} if found else {}
@@ -553,6 +580,10 @@ class Engine:
         q = self._queue(p)
 
         entries = self._batch(p, "SendMessage")
+        size = sum(len(e.get("MessageBody", "").encode()) + attribute_bytes(e.get("MessageAttributes") or {}) for e in entries)
+        if size > 1048576:
+            raise SqsError("AWS.SimpleQueueService.BatchRequestTooLong", "Batch requests cannot be longer than 1048576 "
+                           f"bytes. You have sent {size} bytes.")
         if q.fifo:          # on a FIFO queue one entry that cannot be accepted fails the whole request
             probe = Queue(q.name, q.url, q.arn, dict(q.attrs), True, q.created, q.modified)
             probe.dedup, probe.sequence = dict(q.dedup), q.sequence
@@ -599,6 +630,10 @@ class Engine:
             raise invalid(f"Value {timeout} for parameter VisibilityTimeout is invalid. Reason: Must be between 0 and "
                           "43200, if provided.")
         attempt = p.get("ReceiveRequestAttemptId") if q.fifo else None
+        if attempt is not None and not re.fullmatch(r"[!-~]{1,128}", attempt):
+            raise invalid(f"Value {attempt} for parameter ReceiveRequestAttemptId is invalid. Reason: "
+                          "ReceiveRequestAttemptId can only include alphanumeric and punctuation characters. 1 to 128 in "
+                          "length.")
         retried = False
         if attempt is not None and attempt in q.attempts:       # the same receive again: the same messages again
             now = self.clock.now()
@@ -625,6 +660,7 @@ class Engine:
             m.visible_at = now + timeout
             m.received_at = now
             m.handle = "sqssim" + secrets.token_urlsafe(48)
+            m.delivery = (m.delivery | {m.handle}) if retried else {m.handle}   # a retried receive keeps the earlier handle
             q.handles[m.handle] = m.message_id
             self.handles[m.handle] = q.name
             row = {"MessageId": m.message_id, "ReceiptHandle": m.handle, "MD5OfBody": hashlib.md5(m.body.encode()).hexdigest(),
@@ -692,7 +728,11 @@ class Engine:
             raise SqsError("ReceiptHandleIsInvalid", f"The input receipt handle \"{handle}\" is not a valid receipt "
                            "handle." if quoted and BASE64ISH.fullmatch(handle) else "The input receipt handle is invalid.",
                            404)
-        return next((m for m in q.messages if m.message_id == q.handles[handle]), None)
+        m = next((m for m in q.messages if m.message_id == q.handles[handle]), None)
+        if m is not None and q.fifo and (handle not in m.delivery or m.visible_at <= self.clock.now()):
+            raise SqsError("InvalidParameterValue", f"Value {handle} for parameter ReceiptHandle is invalid. Reason: The "
+                                                    "receipt handle has expired.")
+        return m
 
     def op_DeleteMessage(self, p):
         q = self._queue(p)

@@ -56,5 +56,7 @@ def test_two_simulators_do_not_share_state():
 
 def test_outside_the_scope_says_so(sqs):
     url = sqs.create_queue(QueueName="jobs")["QueueUrl"]
-    with pytest.raises(NotSimulated, match="AddPermission"):
-        sqs.add_permission(QueueUrl=url, Label="x", AWSAccountIds=["123456789012"], Actions=["SendMessage"])
+    del url
+    from sqs_simulator.engine import Engine
+    with pytest.raises(NotSimulated, match="SomeFutureOperation"):
+        Engine().call("SomeFutureOperation", {}, {})
