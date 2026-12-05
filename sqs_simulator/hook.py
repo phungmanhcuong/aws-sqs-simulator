@@ -14,6 +14,10 @@ import botocore.client
 
 from .engine import Clock, Engine, SqsError
 
+QUERY_SHAPES = {"AWS.SimpleQueueService.NonExistentQueue": "QueueDoesNotExist", "QueueAlreadyExists": "QueueNameExists",
+                "InvalidParameterValue": "InvalidParameterValueException",
+                "MissingParameter": "MissingRequiredParameterException"}
+
 _ID = "aws-sqs-simulator"
 
 
@@ -86,7 +90,12 @@ class Simulator:
         try:
             parsed = self.engine.call(model.name, api, {"region": context.get("client_region") or "us-east-1"})
         except SqsError as e:
-            status, parsed = e.status, {"Error": {"Code": e.code, "Message": e.message}, "message": e.message}
+            # real SQS sends the old query code as Code and the exception's shape name as QueryErrorCode; botocore
+            # picks the modeled exception class from the latter (measured on real SQS, see tests/test_api.py)
+            shape = QUERY_SHAPES.get(e.code, e.code.rsplit(".", 1)[-1])
+            status, parsed = e.status, {"Error": {"Message": e.message, "Code": e.code, "QueryErrorCode": shape,
+                                                  "Type": "Sender"}, "message": e.message}
+            context["error_code_override"] = shape
         parsed["ResponseMetadata"] = {"RequestId": request_id, "HTTPStatusCode": status, "HTTPHeaders": {},
                                       "RetryAttempts": 0}
         http = botocore.awsrequest.AWSResponse(params.get("url", ""), status, {"x-amzn-requestid": request_id}, None)
