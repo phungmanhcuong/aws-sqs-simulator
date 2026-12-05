@@ -73,3 +73,24 @@ the dead-letter queue, and its `ApproximateReceiveCount` goes on counting from t
 | `GetQueueAttributes` naming only attributes that are not set | an empty response |
 | `ListDeadLetterSourceQueues` right after a policy was removed | may still list the queue for a while (not simulated) |
 | `TagQueue` with no tags, a key over 128 characters, a key starting with `aws:`, a 51st tag | refused, a different message for each |
+
+## FIFO queues, continued
+
+| Request | Real SQS |
+|---|---|
+| a message of a group is in flight | only the *later* messages of the group are held back: an earlier one made visible again is delivered while later ones are still in flight |
+| `DeduplicationScope=messageGroup` | the same deduplication id in another group is a new message |
+| `FifoThroughputLimit=perMessageGroupId` without `DeduplicationScope=messageGroup` | `InvalidAttributeValue`, on create and on a later change of either attribute |
+| `MessageGroupId` / `MessageDeduplicationId` with a space, a non-ASCII letter, 129 characters | `InvalidParameterValue`; a `MessageGroupId` on a standard queue is checked the same way |
+| `DelaySeconds=0` on a message | accepted; only a non-zero delay is refused |
+| the same `ReceiveRequestAttemptId` again | the same messages with new receipt handles; after one of them was deleted: "The receiveRequestAttemptId is not valid anymore since the receive call is not retryable." |
+| a message moved to a FIFO dead-letter queue | has a new `SequenceNumber`, a new `MessageDeduplicationId` (a UUID) and the attribute `DeadLetterQueueSourceArn` |
+
+## Batches
+
+| Request | Real SQS |
+|---|---|
+| `SendMessageBatch` on a FIFO queue with one entry that cannot be accepted | the whole request fails with `InvalidParameterValue`; on a standard queue only that entry is in `Failed` |
+| an entry with an empty body | `Failed` with the code `EmptyValue`: "No Value Found for SendMessageBatchRequestEntry.2.MessageBody." |
+| an entry over the size limit | "One or more parameters cannot be validated. Reason: Message must be shorter than 1024 bytes." |
+| `ChangeMessageVisibilityBatch` with the handle of a deleted message | `Failed` with the code `ReceiptHandleIsInvalid` |

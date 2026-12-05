@@ -28,6 +28,7 @@ DEFAULTS = {"VisibilityTimeout": "30", "MaximumMessageSize": "1048576", "Message
 ENTRY_ID = re.compile(r"[A-Za-z0-9_-]{1,80}")
 BAD_CHAR = re.compile("[^\t\n\r\u0020-\ud7ff\ue000-\ufffd\U00010000-\U0010ffff]")
 ALLOWED_CHARS = "#x9 | #xA | #xD | [#x20-#xD7FF] | [#xE000-#xFFFD] | [#x10000-#x10FFFF]"
+ID_CHARS = re.compile(r"[A-Za-z0-9!\"#$%&'()*+,\-./:;<=>?@\[\\\]^_`{|}~]{1,128}")
 BASE64ISH = re.compile(r"[A-Za-z0-9+/=]+")
 ALLOW_FORMAT = ("Invalid value for the parameter RedriveAllowPolicy. Reason: Amazon SQS can't create the redrive allow "
                 "policy, as it\u2019s in an unsupported format.")
@@ -72,6 +73,7 @@ class Message:
     sequence: Optional[str] = None
     system: dict = field(default_factory=dict)
     received_at: Optional[float] = None
+    source_arn: Optional[str] = None
     receive_count: int = 0
     first_received: Optional[float] = None
     handle: Optional[str] = None
@@ -91,7 +93,8 @@ class Queue:
     handles: dict = field(default_factory=dict)     # receipt handle -> message id; every handle of a message works
     dedup: dict = field(default_factory=dict)        # dedup id -> (message id, sequence number, until)
     purged: float = -1e18
-    sequence: int = 18849496460467696128
+    sequence: int = field(default_factory=lambda: 18849496460467696128 + secrets.randbelow(10 ** 12) * 256)
+    attempts: dict = field(default_factory=dict)    # ReceiveRequestAttemptId -> ids of the messages it returned
 
 
 def md5_attributes(attrs: dict) -> str:
@@ -152,6 +155,11 @@ class Engine:
                 out[name] = self._redrive_allow(value)
             elif name in FREE and (fifo or name not in ("ContentBasedDeduplication", "DeduplicationScope",
                                                          "FifoThroughputLimit")):
+                choices = {"DeduplicationScope": ("queue", "messageGroup"),
+                           "FifoThroughputLimit": ("perQueue", "perMessageGroupId")}.get(name)
+                if choices and value not in choices:
+                    raise SqsError("InvalidAttributeValue", f"Invalid value for the parameter {name}. Reason: not a "
+                                                            "supported value.")
                 out[name] = str(value)
             else:
                 raise SqsError("InvalidAttributeName", f"Unknown Attribute {name}.")
@@ -214,6 +222,12 @@ class Engine:
                           "attribute prevents you from completing this request.")
         return json.dumps({"deadLetterTargetArn": arn, "maxReceiveCount": count}, separators=(",", ":"))
 
+    @staticmethod
+    def _check_fifo_pair(attrs: dict):
+        if attrs.get("FifoThroughputLimit") == "perMessageGroupId" and attrs.get("DeduplicationScope") != "messageGroup":
+            raise SqsError("InvalidAttributeValue", "Invalid value for the parameter FifoThroughputLimit. Reason: To set "
+                           "FifoThroughputLimit to perMessageGroupId, the DeduplicationScope must be messageGroup.")
+
     def _counts(self, q: Queue) -> tuple:
         now = self.clock.now()
         delayed = sum(1 for m in q.messages if m.receive_count == 0 and m.visible_at > now)
@@ -232,6 +246,7 @@ class Engine:
             raise invalid("Can only include alphanumeric characters, hyphens, or underscores. 1 to 80 in length")
         arn = f"arn:aws:sqs:{self.region}:{ACCOUNT}:{name}"
         checked = self._check_attrs(attrs, fifo, creating=True, queue_arn=arn)
+        self._check_fifo_pair(checked)
         self._check_tags(p.get("tags") or {}, name, 0, required=False)
         if name in self.queues:
             q = self.queues[name]
@@ -297,7 +312,9 @@ class Engine:
 
     def op_SetQueueAttributes(self, p):
         q = self._queue(p)
-        for k, v in self._check_attrs(dict(p.get("Attributes") or {}), q.fifo, creating=False, queue_arn=q.arn).items():
+        changes = self._check_attrs(dict(p.get("Attributes") or {}), q.fifo, creating=False, queue_arn=q.arn)
+        self._check_fifo_pair({**q.attrs, **changes})
+        for k, v in changes.items():
             if v is None:
                 q.attrs.pop(k, None)
             else:
@@ -390,6 +407,11 @@ class Engine:
             raise invalid("One or more parameters are invalid. Reason: Message must be shorter than "
                           f"{q.attrs['MaximumMessageSize']} bytes.")
         group, dedup = e.get("MessageGroupId"), e.get("MessageDeduplicationId")
+        for label, value in (("MessageGroupId", group), ("MessageDeduplicationId", dedup if q.fifo else None)):
+            if value is not None and not ID_CHARS.fullmatch(value) and not (q.fifo and label == "MessageGroupId"
+                                                                            and value == ""):
+                raise invalid(f"Value {value} for parameter {label} is invalid. Reason: {label} can only include "
+                              "alphanumeric and punctuation characters. 1 to 128 in length.")
         now = self.clock.now()
         out = {"MD5OfMessageBody": hashlib.md5(body.encode()).hexdigest()}
         if attrs:
@@ -404,10 +426,11 @@ class Engine:
                     raise invalid("The queue should either have ContentBasedDeduplication enabled or "
                                   "MessageDeduplicationId provided explicitly")
                 dedup = hashlib.sha256(body.encode()).hexdigest()
-            if delay is not None:
+            if delay:
                 raise invalid(f"Value {delay} for parameter DelaySeconds is invalid. Reason: The request include "
                               "parameter that is not valid for this queue type.")
-            seen = q.dedup.get(dedup)
+            scope = (group, dedup) if q.attrs.get("DeduplicationScope") == "messageGroup" else dedup
+            seen = q.dedup.get(scope)
             if seen is not None and seen[2] > now:      # within five minutes: the first message's ids again
                 out.update(MessageId=seen[0], SequenceNumber=seen[1])
                 return out
@@ -421,7 +444,7 @@ class Engine:
         if q.fifo:
             q.sequence += 256
             m.sequence = str(q.sequence)
-            q.dedup[dedup] = (m.message_id, m.sequence, now + 300)
+            q.dedup[scope] = (m.message_id, m.sequence, now + 300)
             out["SequenceNumber"] = m.sequence
         q.messages.append(m)
         return out
@@ -529,13 +552,36 @@ class Engine:
     def op_SendMessageBatch(self, p):
         q = self._queue(p)
 
+        entries = self._batch(p, "SendMessage")
+        if q.fifo:          # on a FIFO queue one entry that cannot be accepted fails the whole request
+            probe = Queue(q.name, q.url, q.arn, dict(q.attrs), True, q.created, q.modified)
+            probe.dedup, probe.sequence = dict(q.dedup), q.sequence
+            for e in entries:
+                try:
+                    self._send(probe, e)
+                except SqsError as err:
+                    text = err.message
+                    if "can only include alphanumeric" in text:
+                        text = text.split("Reason: ", 1)[1].rstrip(".")
+                    raise invalid(text) from None
+
         def one(e):
-            r = self._send(q, e)
+            position = entries.index(e) + 1
+            if not e.get("MessageBody"):
+                raise SqsError("EmptyValue", f"No Value Found for SendMessageBatchRequestEntry.{position}.MessageBody.")
+            try:
+                r = self._send(q, e)
+            except SqsError as err:
+                if "not valid for this queue type" in err.message:
+                    raise invalid("The request include parameter that is not valid for this queue type") from None
+                if "Message must be shorter than" in err.message:
+                    raise invalid(err.message.replace("are invalid", "cannot be validated")) from None
+                raise
             return {"MessageId": r["MessageId"], "MD5OfMessageBody": r["MD5OfMessageBody"],
                     **{k: r[k] for k in ("MD5OfMessageAttributes", "MD5OfMessageSystemAttributes", "SequenceNumber")
                        if k in r}}
 
-        return self._each(self._batch(p, "SendMessage"), one)
+        return self._each(entries, one)
 
     # -- receiving
     def op_ReceiveMessage(self, p):
@@ -552,8 +598,18 @@ class Engine:
         if not 0 <= timeout <= 43200:
             raise invalid(f"Value {timeout} for parameter VisibilityTimeout is invalid. Reason: Must be between 0 and "
                           "43200, if provided.")
-        picked = self._pick(q, n)
-        if not picked and wait:           # long polling: the simulated clock moves to the next message, or by the wait
+        attempt = p.get("ReceiveRequestAttemptId") if q.fifo else None
+        retried = False
+        if attempt is not None and attempt in q.attempts:       # the same receive again: the same messages again
+            now = self.clock.now()
+            picked = [m for m in q.messages if m.message_id in q.attempts[attempt]]
+            if len(picked) != len(q.attempts[attempt]) or any(m.visible_at <= now for m in picked):
+                raise invalid(f"Value {attempt} for parameter ReceiveRequestAttemptId is invalid. Reason: The "
+                              "receiveRequestAttemptId is not valid anymore since the receive call is not retryable.")
+            retried = True
+        else:
+            picked = self._pick(q, n)
+        if not picked and wait and not retried:           # long polling: the simulated clock moves to the next message, or by the wait
             soon = [m.visible_at for m in q.messages if m.visible_at <= self.clock.now() + wait]
             self.clock.advance(max(0.0, min(soon) - self.clock.now()) if soon else wait)
             picked = self._pick(q, n)
@@ -561,8 +617,10 @@ class Engine:
         wanted = p.get("MessageAttributeNames") or []
         now = self.clock.now()
         out = []
+        if attempt is not None and picked:
+            q.attempts[attempt] = [m.message_id for m in picked]
         for m in picked:
-            m.receive_count += 1
+            m.receive_count += 0 if retried else 1
             m.first_received = m.first_received or now
             m.visible_at = now + timeout
             m.received_at = now
@@ -577,6 +635,8 @@ class Engine:
                 every.update(MessageDeduplicationId=m.dedup, MessageGroupId=m.group, SequenceNumber=m.sequence)
             elif m.group:
                 every["MessageGroupId"] = m.group
+            if m.source_arn:
+                every["DeadLetterQueueSourceArn"] = m.source_arn
             if "AWSTraceHeader" in m.system:
                 every["AWSTraceHeader"] = m.system["AWSTraceHeader"].get("StringValue")
             attrs = every if "All" in system else {k: every[k] for k in every if k in system}
@@ -600,9 +660,7 @@ class Engine:
         now = self.clock.now()
         policy = json.loads(q.attrs.get("RedrivePolicy") or "{}")
         target = self.queues.get(policy.get("deadLetterTargetArn", "").rsplit(":", 1)[-1]) if policy else None
-        picked, blocked = [], set()
-        if q.fifo:
-            blocked = {m.group for m in q.messages if m.receive_count > 0 and m.visible_at > now}
+        picked, blocked = [], set()     # FIFO: a message in flight holds back the later messages of its group
         for m in list(q.messages):
             if len(picked) >= n:
                 break
@@ -613,6 +671,10 @@ class Engine:
             if target is not None and m.receive_count >= policy["maxReceiveCount"]:
                 q.messages.remove(m)       # received too often: it moves to the dead-letter queue instead
                 m.visible_at = now
+                m.source_arn = q.arn
+                if target.fifo:            # real SQS gives the moved message a new deduplication id and sequence
+                    target.sequence += 256
+                    m.sequence, m.dedup = str(target.sequence), str(uuid.uuid4())
                 target.messages.append(m)
                 continue
             picked.append(m)
@@ -664,5 +726,13 @@ class Engine:
 
     def op_ChangeMessageVisibilityBatch(self, p):
         q = self._queue(p)
-        return self._each(self._batch(p, "ChangeMessageVisibility"),
-                          lambda e: self._change(q, e["ReceiptHandle"], e.get("VisibilityTimeout", 0), quoted=True))
+        def one(e):
+            try:
+                self._change(q, e["ReceiptHandle"], e.get("VisibilityTimeout", 0), quoted=True)
+            except SqsError as err:
+                if "Message does not exist" in err.message:
+                    raise SqsError("ReceiptHandleIsInvalid", "Message does not exist or is not available for visibility "
+                                                             "timeout change") from None
+                raise
+
+        return self._each(self._batch(p, "ChangeMessageVisibility"), one)

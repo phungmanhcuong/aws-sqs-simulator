@@ -1,0 +1,3688 @@
+[
+ {
+  "name": "fifo_create_name_without_suffix",
+  "service": "sqs",
+  "steps": [
+   {
+    "op": "CreateQueue",
+    "ok": false,
+    "status": 400,
+    "error": {
+     "Code": "InvalidParameterValue",
+     "Message": "The name of a FIFO queue can only include alphanumeric characters, hyphens, or underscores, must end with .fifo suffix and be 1 to 80 in length."
+    }
+   },
+   {
+    "op": "GetQueueUrl",
+    "ok": false,
+    "status": 400,
+    "error": {
+     "Code": "AWS.SimpleQueueService.NonExistentQueue",
+     "Message": "The specified queue does not exist."
+    }
+   }
+  ]
+ },
+ {
+  "name": "fifo_create_false_or_omitted_on_fifo_name",
+  "service": "sqs",
+  "steps": [
+   {
+    "op": "CreateQueue",
+    "ok": false,
+    "status": 400,
+    "error": {
+     "Code": "InvalidParameterValue",
+     "Message": "Can only include alphanumeric characters, hyphens, or underscores. 1 to 80 in length"
+    }
+   },
+   {
+    "op": "CreateQueue",
+    "ok": false,
+    "status": 400,
+    "error": {
+     "Code": "InvalidParameterValue",
+     "Message": "Can only include alphanumeric characters, hyphens, or underscores. 1 to 80 in length"
+    }
+   },
+   {
+    "op": "GetQueueUrl",
+    "ok": false,
+    "status": 400,
+    "error": {
+     "Code": "AWS.SimpleQueueService.NonExistentQueue",
+     "Message": "The specified queue does not exist."
+    }
+   },
+   {
+    "op": "GetQueueUrl",
+    "ok": false,
+    "status": 400,
+    "error": {
+     "Code": "AWS.SimpleQueueService.NonExistentQueue",
+     "Message": "The specified queue does not exist."
+    }
+   }
+  ]
+ },
+ {
+  "name": "fifo_create_content_based_dedup_and_standard_reject",
+  "service": "sqs",
+  "steps": [
+   {
+    "op": "CreateQueue",
+    "ok": false,
+    "status": 400,
+    "error": {
+     "Code": "InvalidAttributeName",
+     "Message": "Unknown Attribute ContentBasedDeduplication."
+    }
+   },
+   {
+    "op": "CreateQueue",
+    "ok": true,
+    "status": 200,
+    "response": {
+     "QueueUrl": "<endpoint>/<account>/${q1}"
+    }
+   },
+   {
+    "op": "SetQueueAttributes",
+    "ok": false,
+    "status": 400,
+    "error": {
+     "Code": "InvalidAttributeName",
+     "Message": "Unknown Attribute ContentBasedDeduplication."
+    }
+   },
+   {
+    "op": "CreateQueue",
+    "ok": true,
+    "status": 200,
+    "response": {
+     "QueueUrl": "<endpoint>/<account>/${q2}"
+    }
+   },
+   {
+    "op": "GetQueueAttributes",
+    "ok": true,
+    "status": 200,
+    "response": {
+     "Attributes": {
+      "FifoQueue": "true",
+      "ContentBasedDeduplication": "true"
+     }
+    }
+   },
+   {
+    "op": "SetQueueAttributes",
+    "ok": true,
+    "status": 200,
+    "response": {}
+   },
+   {
+    "op": "GetQueueAttributes",
+    "ok": true,
+    "status": 200,
+    "response": {
+     "Attributes": {
+      "ContentBasedDeduplication": "false"
+     }
+    }
+   }
+  ]
+ },
+ {
+  "name": "fifo_create_dedup_scope_and_throughput_combos",
+  "service": "sqs",
+  "steps": [
+   {
+    "op": "CreateQueue",
+    "ok": false,
+    "status": 400,
+    "error": {
+     "Code": "InvalidAttributeValue",
+     "Message": "Invalid value for the parameter FifoThroughputLimit. Reason: To set FifoThroughputLimit to perMessageGroupId, the DeduplicationScope must be messageGroup."
+    }
+   },
+   {
+    "op": "CreateQueue",
+    "ok": false,
+    "status": 400,
+    "error": {
+     "Code": "InvalidAttributeValue",
+     "Message": "Invalid value for the parameter DeduplicationScope. Reason: not a supported value."
+    }
+   },
+   {
+    "op": "CreateQueue",
+    "ok": true,
+    "status": 200,
+    "response": {
+     "QueueUrl": "<endpoint>/<account>/${q2}"
+    }
+   },
+   {
+    "op": "GetQueueAttributes",
+    "ok": true,
+    "status": 200,
+    "response": {
+     "Attributes": {
+      "DeduplicationScope": "messageGroup",
+      "FifoThroughputLimit": "perQueue"
+     }
+    }
+   },
+   {
+    "op": "CreateQueue",
+    "ok": true,
+    "status": 200,
+    "response": {
+     "QueueUrl": "<endpoint>/<account>/${q3}"
+    }
+   },
+   {
+    "op": "GetQueueAttributes",
+    "ok": true,
+    "status": 200,
+    "response": {
+     "Attributes": {
+      "DeduplicationScope": "messageGroup",
+      "FifoThroughputLimit": "perMessageGroupId"
+     }
+    }
+   }
+  ]
+ },
+ {
+  "name": "fifo_set_attributes_dedup_scope_and_throughput",
+  "service": "sqs",
+  "steps": [
+   {
+    "op": "CreateQueue",
+    "ok": true,
+    "status": 200,
+    "response": {
+     "QueueUrl": "<endpoint>/<account>/${q1}"
+    }
+   },
+   {
+    "op": "GetQueueAttributes",
+    "ok": true,
+    "status": 200,
+    "response": {
+     "Attributes": {
+      "DeduplicationScope": "queue",
+      "FifoThroughputLimit": "perQueue"
+     }
+    }
+   },
+   {
+    "op": "SetQueueAttributes",
+    "ok": false,
+    "status": 400,
+    "error": {
+     "Code": "InvalidAttributeValue",
+     "Message": "Invalid value for the parameter FifoThroughputLimit. Reason: To set FifoThroughputLimit to perMessageGroupId, the DeduplicationScope must be messageGroup."
+    }
+   },
+   {
+    "op": "SetQueueAttributes",
+    "ok": true,
+    "status": 200,
+    "response": {}
+   },
+   {
+    "op": "GetQueueAttributes",
+    "ok": true,
+    "status": 200,
+    "response": {
+     "Attributes": {
+      "DeduplicationScope": "messageGroup",
+      "FifoThroughputLimit": "perMessageGroupId"
+     }
+    }
+   },
+   {
+    "op": "SetQueueAttributes",
+    "ok": false,
+    "status": 400,
+    "error": {
+     "Code": "InvalidAttributeValue",
+     "Message": "Invalid value for the parameter FifoThroughputLimit. Reason: To set FifoThroughputLimit to perMessageGroupId, the DeduplicationScope must be messageGroup."
+    }
+   },
+   {
+    "op": "SetQueueAttributes",
+    "ok": true,
+    "status": 200,
+    "response": {}
+   },
+   {
+    "op": "GetQueueAttributes",
+    "ok": true,
+    "status": 200,
+    "response": {
+     "Attributes": {
+      "DeduplicationScope": "queue",
+      "FifoThroughputLimit": "perQueue"
+     }
+    }
+   }
+  ]
+ },
+ {
+  "name": "fifo_create_and_set_delay_seconds",
+  "service": "sqs",
+  "steps": [
+   {
+    "op": "CreateQueue",
+    "ok": true,
+    "status": 200,
+    "response": {
+     "QueueUrl": "<endpoint>/<account>/${q1}"
+    }
+   },
+   {
+    "op": "GetQueueAttributes",
+    "ok": true,
+    "status": 200,
+    "response": {
+     "Attributes": {
+      "DelaySeconds": "3"
+     }
+    }
+   },
+   {
+    "op": "SendMessage",
+    "ok": true,
+    "status": 200,
+    "response": {
+     "MD5OfMessageBody": "ad98b7cba631902bea7ea97d9014732e",
+     "MessageId": "<MessageId#1>",
+     "SequenceNumber": "<SequenceNumber#2>"
+    }
+   },
+   {
+    "op": "ReceiveMessage",
+    "ok": true,
+    "status": 200,
+    "response": {}
+   },
+   {
+    "wait": 4.0
+   },
+   {
+    "op": "ReceiveMessage",
+    "ok": true,
+    "status": 200,
+    "response": {
+     "Messages": [
+      {
+       "MessageId": "<MessageId#1>",
+       "ReceiptHandle": "<ReceiptHandle#3>",
+       "MD5OfBody": "ad98b7cba631902bea7ea97d9014732e",
+       "Body": "delayed-fifo"
+      }
+     ]
+    }
+   },
+   {
+    "op": "SetQueueAttributes",
+    "ok": true,
+    "status": 200,
+    "response": {}
+   },
+   {
+    "op": "GetQueueAttributes",
+    "ok": true,
+    "status": 200,
+    "response": {
+     "Attributes": {
+      "DelaySeconds": "0"
+     }
+    }
+   }
+  ]
+ },
+ {
+  "name": "fifo_send_missing_and_empty_group_id",
+  "service": "sqs",
+  "steps": [
+   {
+    "op": "CreateQueue",
+    "ok": true,
+    "status": 200,
+    "response": {
+     "QueueUrl": "<endpoint>/<account>/${q1}"
+    }
+   },
+   {
+    "op": "SendMessage",
+    "ok": false,
+    "status": 400,
+    "error": {
+     "Code": "MissingParameter",
+     "Message": "The request must contain the parameter MessageGroupId."
+    }
+   },
+   {
+    "op": "SendMessage",
+    "ok": false,
+    "status": 400,
+    "error": {
+     "Code": "MissingParameter",
+     "Message": "The request must contain the parameter MessageGroupId."
+    }
+   },
+   {
+    "op": "ReceiveMessage",
+    "ok": true,
+    "status": 200,
+    "response": {}
+   }
+  ]
+ },
+ {
+  "name": "fifo_send_missing_dedup_id_toggle_cbd",
+  "service": "sqs",
+  "steps": [
+   {
+    "op": "CreateQueue",
+    "ok": true,
+    "status": 200,
+    "response": {
+     "QueueUrl": "<endpoint>/<account>/${q1}"
+    }
+   },
+   {
+    "op": "SendMessage",
+    "ok": false,
+    "status": 400,
+    "error": {
+     "Code": "InvalidParameterValue",
+     "Message": "The queue should either have ContentBasedDeduplication enabled or MessageDeduplicationId provided explicitly"
+    }
+   },
+   {
+    "op": "SendMessage",
+    "ok": false,
+    "status": 400,
+    "error": {
+     "Code": "InvalidParameterValue",
+     "Message": "Value  for parameter MessageDeduplicationId is invalid. Reason: MessageDeduplicationId can only include alphanumeric and punctuation characters. 1 to 128 in length."
+    }
+   },
+   {
+    "op": "SetQueueAttributes",
+    "ok": true,
+    "status": 200,
+    "response": {}
+   },
+   {
+    "op": "SendMessage",
+    "ok": true,
+    "status": 200,
+    "response": {
+     "MD5OfMessageBody": "ac0b007e9fc9c5ef10d313b4c1ca5b02",
+     "MessageId": "<MessageId#1>",
+     "SequenceNumber": "<SequenceNumber#2>"
+    }
+   },
+   {
+    "op": "ReceiveMessage",
+    "ok": true,
+    "status": 200,
+    "response": {
+     "Messages": [
+      {
+       "MessageId": "<MessageId#1>",
+       "ReceiptHandle": "<ReceiptHandle#3>",
+       "MD5OfBody": "ac0b007e9fc9c5ef10d313b4c1ca5b02",
+       "Body": "now-ok",
+       "Attributes": {
+        "MessageDeduplicationId": "b21a61f948985c9eff02056fbc14863c3fa779d62638023581c2df341505b480"
+       }
+      }
+     ]
+    }
+   }
+  ]
+ },
+ {
+  "name": "fifo_send_same_dedup_id_queue_scope",
+  "service": "sqs",
+  "steps": [
+   {
+    "op": "CreateQueue",
+    "ok": true,
+    "status": 200,
+    "response": {
+     "QueueUrl": "<endpoint>/<account>/${q1}"
+    }
+   },
+   {
+    "op": "SendMessage",
+    "ok": true,
+    "status": 200,
+    "response": {
+     "MD5OfMessageBody": "8b04d5e3775d298e78455efc5ca404d5",
+     "MessageId": "<MessageId#1>",
+     "SequenceNumber": "<SequenceNumber#2>"
+    }
+   },
+   {
+    "op": "SendMessage",
+    "ok": true,
+    "status": 200,
+    "response": {
+     "MD5OfMessageBody": "2bdf5d944495f2bd2afe0f95ccce56e5",
+     "MessageId": "<MessageId#1>",
+     "SequenceNumber": "<SequenceNumber#2>"
+    }
+   },
+   {
+    "op": "SendMessage",
+    "ok": true,
+    "status": 200,
+    "response": {
+     "MD5OfMessageBody": "8a96faa243a67d3e3da272fcc268f0cf",
+     "MessageId": "<MessageId#1>",
+     "SequenceNumber": "<SequenceNumber#2>"
+    }
+   },
+   {
+    "op": "ReceiveMessage",
+    "ok": true,
+    "status": 200,
+    "response": {
+     "Messages": [
+      {
+       "MessageId": "<MessageId#1>",
+       "ReceiptHandle": "<ReceiptHandle#3>",
+       "MD5OfBody": "8b04d5e3775d298e78455efc5ca404d5",
+       "Body": "first"
+      }
+     ]
+    }
+   },
+   {
+    "op": "DeleteMessage",
+    "ok": true,
+    "status": 200,
+    "response": {}
+   },
+   {
+    "op": "ReceiveMessage",
+    "ok": true,
+    "status": 200,
+    "response": {}
+   }
+  ]
+ },
+ {
+  "name": "fifo_send_same_dedup_id_message_group_scope",
+  "service": "sqs",
+  "steps": [
+   {
+    "op": "CreateQueue",
+    "ok": true,
+    "status": 200,
+    "response": {
+     "QueueUrl": "<endpoint>/<account>/${q1}"
+    }
+   },
+   {
+    "op": "SendMessage",
+    "ok": true,
+    "status": 200,
+    "response": {
+     "MD5OfMessageBody": "61a48451d31d35de28d0c018d0b4d45d",
+     "MessageId": "<MessageId#1>",
+     "SequenceNumber": "<SequenceNumber#2>"
+    }
+   },
+   {
+    "op": "SendMessage",
+    "ok": true,
+    "status": 200,
+    "response": {
+     "MD5OfMessageBody": "c43e96005dabba18839dbf4ac11b7358",
+     "MessageId": "<MessageId#3>",
+     "SequenceNumber": "<SequenceNumber#4>"
+    }
+   },
+   {
+    "op": "SendMessage",
+    "ok": true,
+    "status": 200,
+    "response": {
+     "MD5OfMessageBody": "ae65cd3623848ef344e97b4be5363eeb",
+     "MessageId": "<MessageId#1>",
+     "SequenceNumber": "<SequenceNumber#2>"
+    }
+   },
+   {
+    "op": "ReceiveMessage",
+    "ok": true,
+    "status": 200,
+    "response": {
+     "Messages": [
+      {
+       "MessageId": "<MessageId#1>",
+       "ReceiptHandle": "<ReceiptHandle#5>",
+       "MD5OfBody": "61a48451d31d35de28d0c018d0b4d45d",
+       "Body": "g1-orig",
+       "Attributes": {
+        "MessageGroupId": "g1",
+        "MessageDeduplicationId": "shared-id"
+       }
+      },
+      {
+       "MessageId": "<MessageId#3>",
+       "ReceiptHandle": "<ReceiptHandle#6>",
+       "MD5OfBody": "c43e96005dabba18839dbf4ac11b7358",
+       "Body": "g2-orig",
+       "Attributes": {
+        "MessageGroupId": "g2",
+        "MessageDeduplicationId": "shared-id"
+       }
+      }
+     ]
+    }
+   },
+   {
+    "op": "ReceiveMessage",
+    "ok": true,
+    "status": 200,
+    "response": {}
+   }
+  ]
+ },
+ {
+  "name": "fifo_send_cbd_same_body_diff_attributes",
+  "service": "sqs",
+  "steps": [
+   {
+    "op": "CreateQueue",
+    "ok": true,
+    "status": 200,
+    "response": {
+     "QueueUrl": "<endpoint>/<account>/${q1}"
+    }
+   },
+   {
+    "op": "SendMessage",
+    "ok": true,
+    "status": 200,
+    "response": {
+     "MD5OfMessageBody": "f068f947dce039c699995de167a46df0",
+     "MD5OfMessageAttributes": "5334a3fbb07c4036db1b9e3f541f4595",
+     "MessageId": "<MessageId#1>",
+     "SequenceNumber": "<SequenceNumber#2>"
+    }
+   },
+   {
+    "op": "SendMessage",
+    "ok": true,
+    "status": 200,
+    "response": {
+     "MD5OfMessageBody": "f068f947dce039c699995de167a46df0",
+     "MD5OfMessageAttributes": "5ff09ce4ef80e8ddb793661849f5f8cb",
+     "MessageId": "<MessageId#1>",
+     "SequenceNumber": "<SequenceNumber#2>"
+    }
+   },
+   {
+    "op": "ReceiveMessage",
+    "ok": true,
+    "status": 200,
+    "response": {
+     "Messages": [
+      {
+       "MessageId": "<MessageId#1>",
+       "ReceiptHandle": "<ReceiptHandle#3>",
+       "MD5OfBody": "f068f947dce039c699995de167a46df0",
+       "Body": "identical-body",
+       "MD5OfMessageAttributes": "5334a3fbb07c4036db1b9e3f541f4595",
+       "MessageAttributes": {
+        "tag": {
+         "StringValue": "v1",
+         "DataType": "String"
+        }
+       }
+      }
+     ]
+    }
+   },
+   {
+    "op": "DeleteMessage",
+    "ok": true,
+    "status": 200,
+    "response": {}
+   },
+   {
+    "op": "ReceiveMessage",
+    "ok": true,
+    "status": 200,
+    "response": {}
+   }
+  ]
+ },
+ {
+  "name": "fifo_send_explicit_dedup_overrides_cbd",
+  "service": "sqs",
+  "steps": [
+   {
+    "op": "CreateQueue",
+    "ok": true,
+    "status": 200,
+    "response": {
+     "QueueUrl": "<endpoint>/<account>/${q1}"
+    }
+   },
+   {
+    "op": "SendMessage",
+    "ok": true,
+    "status": 200,
+    "response": {
+     "MD5OfMessageBody": "257189eccbd0427f57ea414e51f9b6ab",
+     "MessageId": "<MessageId#1>",
+     "SequenceNumber": "<SequenceNumber#2>"
+    }
+   },
+   {
+    "op": "SendMessage",
+    "ok": true,
+    "status": 200,
+    "response": {
+     "MD5OfMessageBody": "257189eccbd0427f57ea414e51f9b6ab",
+     "MessageId": "<MessageId#3>",
+     "SequenceNumber": "<SequenceNumber#4>"
+    }
+   },
+   {
+    "op": "SendMessage",
+    "ok": true,
+    "status": 200,
+    "response": {
+     "MD5OfMessageBody": "976c039d720c67f4422d49ddb208c86a",
+     "MessageId": "<MessageId#3>",
+     "SequenceNumber": "<SequenceNumber#4>"
+    }
+   },
+   {
+    "op": "ReceiveMessage",
+    "ok": true,
+    "status": 200,
+    "response": {
+     "Messages": [
+      {
+       "MessageId": "<MessageId#1>",
+       "ReceiptHandle": "<ReceiptHandle#5>",
+       "MD5OfBody": "257189eccbd0427f57ea414e51f9b6ab",
+       "Body": "same-payload",
+       "Attributes": {
+        "MessageDeduplicationId": "09fdea45b68cb97db5a95abfe627f12c2107262a36dedb2f3cfcd318ae210c41"
+       }
+      },
+      {
+       "MessageId": "<MessageId#3>",
+       "ReceiptHandle": "<ReceiptHandle#6>",
+       "MD5OfBody": "257189eccbd0427f57ea414e51f9b6ab",
+       "Body": "same-payload",
+       "Attributes": {
+        "MessageDeduplicationId": "explicit-1"
+       }
+      }
+     ]
+    }
+   },
+   {
+    "op": "ReceiveMessage",
+    "ok": true,
+    "status": 200,
+    "response": {}
+   }
+  ]
+ },
+ {
+  "name": "fifo_send_invalid_chars_and_length_bounds",
+  "service": "sqs",
+  "steps": [
+   {
+    "op": "CreateQueue",
+    "ok": true,
+    "status": 200,
+    "response": {
+     "QueueUrl": "<endpoint>/<account>/${q1}"
+    }
+   },
+   {
+    "op": "SendMessage",
+    "ok": false,
+    "status": 400,
+    "error": {
+     "Code": "InvalidParameterValue",
+     "Message": "Value bad group for parameter MessageGroupId is invalid. Reason: MessageGroupId can only include alphanumeric and punctuation characters. 1 to 128 in length."
+    }
+   },
+   {
+    "op": "SendMessage",
+    "ok": false,
+    "status": 400,
+    "error": {
+     "Code": "InvalidParameterValue",
+     "Message": "Value bad dedup for parameter MessageDeduplicationId is invalid. Reason: MessageDeduplicationId can only include alphanumeric and punctuation characters. 1 to 128 in length."
+    }
+   },
+   {
+    "op": "SendMessage",
+    "ok": false,
+    "status": 400,
+    "error": {
+     "Code": "InvalidParameterValue",
+     "Message": "Value grpé for parameter MessageGroupId is invalid. Reason: MessageGroupId can only include alphanumeric and punctuation characters. 1 to 128 in length."
+    }
+   },
+   {
+    "op": "SendMessage",
+    "ok": false,
+    "status": 400,
+    "error": {
+     "Code": "InvalidParameterValue",
+     "Message": "Value 0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij123456789 for parameter MessageGroupId is invalid. Reason: MessageGroupId can only include alphanumeric and punctuation characters. 1 to 128 in length."
+    }
+   },
+   {
+    "op": "SendMessage",
+    "ok": false,
+    "status": 400,
+    "error": {
+     "Code": "InvalidParameterValue",
+     "Message": "Value 0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij123456789 for parameter MessageDeduplicationId is invalid. Reason: MessageDeduplicationId can only include alphanumeric and punctuation characters. 1 to 128 in length."
+    }
+   },
+   {
+    "op": "SendMessage",
+    "ok": true,
+    "status": 200,
+    "response": {
+     "MD5OfMessageBody": "0de955801b7012475b1992159153f460",
+     "MessageId": "<MessageId#1>",
+     "SequenceNumber": "<SequenceNumber#2>"
+    }
+   },
+   {
+    "op": "SendMessage",
+    "ok": true,
+    "status": 200,
+    "response": {
+     "MD5OfMessageBody": "2436dcc39cafacbdce89b205a6bc852f",
+     "MessageId": "<MessageId#3>",
+     "SequenceNumber": "<SequenceNumber#4>"
+    }
+   },
+   {
+    "op": "ReceiveMessage",
+    "ok": true,
+    "status": 200,
+    "response": {
+     "Messages": [
+      {
+       "MessageId": "<MessageId#1>",
+       "ReceiptHandle": "<ReceiptHandle#5>",
+       "MD5OfBody": "0de955801b7012475b1992159153f460",
+       "Body": "ok128",
+       "Attributes": {
+        "MessageGroupId": "0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij12345678",
+        "MessageDeduplicationId": "0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij12345678"
+       }
+      },
+      {
+       "MessageId": "<MessageId#3>",
+       "ReceiptHandle": "<ReceiptHandle#6>",
+       "MD5OfBody": "2436dcc39cafacbdce89b205a6bc852f",
+       "Body": "okpunct",
+       "Attributes": {
+        "MessageGroupId": "!#$%&()*+,-./:;=?@[]^_{|}~",
+        "MessageDeduplicationId": "!#$%&()*+,-./:;=?@[]^_{|}~"
+       }
+      }
+     ]
+    }
+   }
+  ]
+ },
+ {
+  "name": "fifo_send_per_message_delay_seconds",
+  "service": "sqs",
+  "steps": [
+   {
+    "op": "CreateQueue",
+    "ok": true,
+    "status": 200,
+    "response": {
+     "QueueUrl": "<endpoint>/<account>/${q1}"
+    }
+   },
+   {
+    "op": "SendMessage",
+    "ok": false,
+    "status": 400,
+    "error": {
+     "Code": "InvalidParameterValue",
+     "Message": "Value 5 for parameter DelaySeconds is invalid. Reason: The request include parameter that is not valid for this queue type."
+    }
+   },
+   {
+    "op": "SendMessage",
+    "ok": false,
+    "status": 400,
+    "error": {
+     "Code": "InvalidParameterValue",
+     "Message": "Value -1 for parameter DelaySeconds is invalid. Reason: DelaySeconds must be >= 0 and <= 900."
+    }
+   },
+   {
+    "op": "SendMessage",
+    "ok": true,
+    "status": 200,
+    "response": {
+     "MD5OfMessageBody": "d27358c5fbf5ffe1cc5cffd7e2519eba",
+     "MessageId": "<MessageId#1>",
+     "SequenceNumber": "<SequenceNumber#2>"
+    }
+   },
+   {
+    "op": "ReceiveMessage",
+    "ok": true,
+    "status": 200,
+    "response": {
+     "Messages": [
+      {
+       "MessageId": "<MessageId#1>",
+       "ReceiptHandle": "<ReceiptHandle#3>",
+       "MD5OfBody": "d27358c5fbf5ffe1cc5cffd7e2519eba",
+       "Body": "zero-delay"
+      }
+     ]
+    }
+   }
+  ]
+ },
+ {
+  "name": "fifo_send_duplicate_returns_id_seq_after_delete",
+  "service": "sqs",
+  "steps": [
+   {
+    "op": "CreateQueue",
+    "ok": true,
+    "status": 200,
+    "response": {
+     "QueueUrl": "<endpoint>/<account>/${q1}"
+    }
+   },
+   {
+    "op": "SendMessage",
+    "ok": true,
+    "status": 200,
+    "response": {
+     "MD5OfMessageBody": "025f253325b46929cd34f2a7c3c55e7c",
+     "MessageId": "<MessageId#1>",
+     "SequenceNumber": "<SequenceNumber#2>"
+    }
+   },
+   {
+    "op": "ReceiveMessage",
+    "ok": true,
+    "status": 200,
+    "response": {
+     "Messages": [
+      {
+       "MessageId": "<MessageId#1>",
+       "ReceiptHandle": "<ReceiptHandle#3>",
+       "MD5OfBody": "025f253325b46929cd34f2a7c3c55e7c",
+       "Body": "orig"
+      }
+     ]
+    }
+   },
+   {
+    "op": "DeleteMessage",
+    "ok": true,
+    "status": 200,
+    "response": {}
+   },
+   {
+    "op": "SendMessage",
+    "ok": true,
+    "status": 200,
+    "response": {
+     "MD5OfMessageBody": "04d850dcb86b495c3930fc1e10c75e27",
+     "MessageId": "<MessageId#1>",
+     "SequenceNumber": "<SequenceNumber#2>"
+    }
+   },
+   {
+    "op": "ReceiveMessage",
+    "ok": true,
+    "status": 200,
+    "response": {}
+   }
+  ]
+ },
+ {
+  "name": "fifo_recv_order_blocking_and_delete_unblocks",
+  "service": "sqs",
+  "steps": [
+   {
+    "op": "CreateQueue",
+    "ok": true,
+    "status": 200,
+    "response": {
+     "QueueUrl": "<endpoint>/<account>/${q1}"
+    }
+   },
+   {
+    "op": "SendMessage",
+    "ok": true,
+    "status": 200,
+    "response": {
+     "MD5OfMessageBody": "ae7be26cdaa742ca148068d5ac90eaca",
+     "MessageId": "<MessageId#1>",
+     "SequenceNumber": "<SequenceNumber#2>"
+    }
+   },
+   {
+    "op": "SendMessage",
+    "ok": true,
+    "status": 200,
+    "response": {
+     "MD5OfMessageBody": "aaf2f89992379705dac844c0a2a1d45f",
+     "MessageId": "<MessageId#3>",
+     "SequenceNumber": "<SequenceNumber#4>"
+    }
+   },
+   {
+    "op": "SendMessage",
+    "ok": true,
+    "status": 200,
+    "response": {
+     "MD5OfMessageBody": "9678f7a7939f457fa0d9353761e189c7",
+     "MessageId": "<MessageId#5>",
+     "SequenceNumber": "<SequenceNumber#6>"
+    }
+   },
+   {
+    "op": "ReceiveMessage",
+    "ok": true,
+    "status": 200,
+    "response": {
+     "Messages": [
+      {
+       "MessageId": "<MessageId#1>",
+       "ReceiptHandle": "<ReceiptHandle#7>",
+       "MD5OfBody": "ae7be26cdaa742ca148068d5ac90eaca",
+       "Body": "m1"
+      }
+     ]
+    }
+   },
+   {
+    "op": "ReceiveMessage",
+    "ok": true,
+    "status": 200,
+    "response": {}
+   },
+   {
+    "op": "DeleteMessage",
+    "ok": true,
+    "status": 200,
+    "response": {}
+   },
+   {
+    "op": "ReceiveMessage",
+    "ok": true,
+    "status": 200,
+    "response": {
+     "Messages": [
+      {
+       "MessageId": "<MessageId#3>",
+       "ReceiptHandle": "<ReceiptHandle#8>",
+       "MD5OfBody": "aaf2f89992379705dac844c0a2a1d45f",
+       "Body": "m2"
+      }
+     ]
+    }
+   },
+   {
+    "op": "DeleteMessage",
+    "ok": true,
+    "status": 200,
+    "response": {}
+   },
+   {
+    "op": "ReceiveMessage",
+    "ok": true,
+    "status": 200,
+    "response": {
+     "Messages": [
+      {
+       "MessageId": "<MessageId#5>",
+       "ReceiptHandle": "<ReceiptHandle#9>",
+       "MD5OfBody": "9678f7a7939f457fa0d9353761e189c7",
+       "Body": "m3"
+      }
+     ]
+    }
+   },
+   {
+    "op": "DeleteMessage",
+    "ok": true,
+    "status": 200,
+    "response": {}
+   },
+   {
+    "op": "ReceiveMessage",
+    "ok": true,
+    "status": 200,
+    "response": {}
+   }
+  ]
+ },
+ {
+  "name": "fifo_recv_multiple_groups_parallel_blocking",
+  "service": "sqs",
+  "steps": [
+   {
+    "op": "CreateQueue",
+    "ok": true,
+    "status": 200,
+    "response": {
+     "QueueUrl": "<endpoint>/<account>/${q1}"
+    }
+   },
+   {
+    "op": "SendMessage",
+    "ok": true,
+    "status": 200,
+    "response": {
+     "MD5OfMessageBody": "a65560f038b9a4b2199f7bba540f7aa3",
+     "MessageId": "<MessageId#1>",
+     "SequenceNumber": "<SequenceNumber#2>"
+    }
+   },
+   {
+    "op": "SendMessage",
+    "ok": true,
+    "status": 200,
+    "response": {
+     "MD5OfMessageBody": "65be17379d561d162e687f2c79d3db95",
+     "MessageId": "<MessageId#3>",
+     "SequenceNumber": "<SequenceNumber#4>"
+    }
+   },
+   {
+    "op": "SendMessage",
+    "ok": true,
+    "status": 200,
+    "response": {
+     "MD5OfMessageBody": "e1d28ffbd7fb8bd4905379d03d85f3c1",
+     "MessageId": "<MessageId#5>",
+     "SequenceNumber": "<SequenceNumber#6>"
+    }
+   },
+   {
+    "op": "SendMessage",
+    "ok": true,
+    "status": 200,
+    "response": {
+     "MD5OfMessageBody": "62c36a1d15a5304f8274fbe054f33220",
+     "MessageId": "<MessageId#7>",
+     "SequenceNumber": "<SequenceNumber#8>"
+    }
+   },
+   {
+    "op": "ReceiveMessage",
+    "ok": true,
+    "status": 200,
+    "response": {
+     "Messages": [
+      {
+       "MessageId": "<MessageId#1>",
+       "ReceiptHandle": "<ReceiptHandle#9>",
+       "MD5OfBody": "a65560f038b9a4b2199f7bba540f7aa3",
+       "Body": "g1-1",
+       "Attributes": {
+        "MessageGroupId": "g1"
+       }
+      }
+     ]
+    }
+   },
+   {
+    "op": "ReceiveMessage",
+    "ok": true,
+    "status": 200,
+    "response": {
+     "Messages": [
+      {
+       "MessageId": "<MessageId#5>",
+       "ReceiptHandle": "<ReceiptHandle#10>",
+       "MD5OfBody": "e1d28ffbd7fb8bd4905379d03d85f3c1",
+       "Body": "g2-1",
+       "Attributes": {
+        "MessageGroupId": "g2"
+       }
+      }
+     ]
+    }
+   },
+   {
+    "op": "ReceiveMessage",
+    "ok": true,
+    "status": 200,
+    "response": {}
+   },
+   {
+    "op": "DeleteMessage",
+    "ok": true,
+    "status": 200,
+    "response": {}
+   },
+   {
+    "op": "ReceiveMessage",
+    "ok": true,
+    "status": 200,
+    "response": {
+     "Messages": [
+      {
+       "MessageId": "<MessageId#3>",
+       "ReceiptHandle": "<ReceiptHandle#11>",
+       "MD5OfBody": "65be17379d561d162e687f2c79d3db95",
+       "Body": "g1-2",
+       "Attributes": {
+        "MessageGroupId": "g1"
+       }
+      }
+     ]
+    }
+   },
+   {
+    "op": "DeleteMessage",
+    "ok": true,
+    "status": 200,
+    "response": {}
+   },
+   {
+    "op": "ReceiveMessage",
+    "ok": true,
+    "status": 200,
+    "response": {
+     "Messages": [
+      {
+       "MessageId": "<MessageId#7>",
+       "ReceiptHandle": "<ReceiptHandle#12>",
+       "MD5OfBody": "62c36a1d15a5304f8274fbe054f33220",
+       "Body": "g2-2",
+       "Attributes": {
+        "MessageGroupId": "g2"
+       }
+      }
+     ]
+    }
+   }
+  ]
+ },
+ {
+  "name": "fifo_recv_max_10_across_multiple_groups",
+  "service": "sqs",
+  "steps": [
+   {
+    "op": "CreateQueue",
+    "ok": true,
+    "status": 200,
+    "response": {
+     "QueueUrl": "<endpoint>/<account>/${q1}"
+    }
+   },
+   {
+    "op": "SendMessageBatch",
+    "ok": true,
+    "status": 200,
+    "response": {
+     "Successful": [
+      {
+       "Id": "e1",
+       "MessageId": "<MessageId#1>",
+       "MD5OfMessageBody": "a65560f038b9a4b2199f7bba540f7aa3",
+       "SequenceNumber": "<SequenceNumber#2>"
+      },
+      {
+       "Id": "e2",
+       "MessageId": "<MessageId#3>",
+       "MD5OfMessageBody": "65be17379d561d162e687f2c79d3db95",
+       "SequenceNumber": "<SequenceNumber#4>"
+      },
+      {
+       "Id": "e3",
+       "MessageId": "<MessageId#5>",
+       "MD5OfMessageBody": "d0c7e489fe45f7f6561d174a92dcc1e4",
+       "SequenceNumber": "<SequenceNumber#6>"
+      },
+      {
+       "Id": "e4",
+       "MessageId": "<MessageId#7>",
+       "MD5OfMessageBody": "00c16ece6b9449ce497b6e081114b7ff",
+       "SequenceNumber": "<SequenceNumber#8>"
+      },
+      {
+       "Id": "e5",
+       "MessageId": "<MessageId#9>",
+       "MD5OfMessageBody": "e1d28ffbd7fb8bd4905379d03d85f3c1",
+       "SequenceNumber": "<SequenceNumber#10>"
+      },
+      {
+       "Id": "e6",
+       "MessageId": "<MessageId#11>",
+       "MD5OfMessageBody": "62c36a1d15a5304f8274fbe054f33220",
+       "SequenceNumber": "<SequenceNumber#12>"
+      },
+      {
+       "Id": "e7",
+       "MessageId": "<MessageId#13>",
+       "MD5OfMessageBody": "9fb0b2bcf7e0f9cbf4e7130b0b22d848",
+       "SequenceNumber": "<SequenceNumber#14>"
+      }
+     ]
+    }
+   },
+   {
+    "op": "ReceiveMessage",
+    "ok": true,
+    "status": 200,
+    "response": {
+     "Messages": [
+      {
+       "MessageId": "<MessageId#1>",
+       "ReceiptHandle": "<ReceiptHandle#15>",
+       "MD5OfBody": "a65560f038b9a4b2199f7bba540f7aa3",
+       "Body": "g1-1",
+       "Attributes": {
+        "MessageGroupId": "g1",
+        "SequenceNumber": "<SequenceNumber#2>"
+       }
+      },
+      {
+       "MessageId": "<MessageId#3>",
+       "ReceiptHandle": "<ReceiptHandle#16>",
+       "MD5OfBody": "65be17379d561d162e687f2c79d3db95",
+       "Body": "g1-2",
+       "Attributes": {
+        "MessageGroupId": "g1",
+        "SequenceNumber": "<SequenceNumber#4>"
+       }
+      },
+      {
+       "MessageId": "<MessageId#5>",
+       "ReceiptHandle": "<ReceiptHandle#17>",
+       "MD5OfBody": "d0c7e489fe45f7f6561d174a92dcc1e4",
+       "Body": "g1-3",
+       "Attributes": {
+        "MessageGroupId": "g1",
+        "SequenceNumber": "<SequenceNumber#6>"
+       }
+      },
+      {
+       "MessageId": "<MessageId#7>",
+       "ReceiptHandle": "<ReceiptHandle#18>",
+       "MD5OfBody": "00c16ece6b9449ce497b6e081114b7ff",
+       "Body": "g1-4",
+       "Attributes": {
+        "MessageGroupId": "g1",
+        "SequenceNumber": "<SequenceNumber#8>"
+       }
+      },
+      {
+       "MessageId": "<MessageId#9>",
+       "ReceiptHandle": "<ReceiptHandle#19>",
+       "MD5OfBody": "e1d28ffbd7fb8bd4905379d03d85f3c1",
+       "Body": "g2-1",
+       "Attributes": {
+        "MessageGroupId": "g2",
+        "SequenceNumber": "<SequenceNumber#10>"
+       }
+      },
+      {
+       "MessageId": "<MessageId#11>",
+       "ReceiptHandle": "<ReceiptHandle#20>",
+       "MD5OfBody": "62c36a1d15a5304f8274fbe054f33220",
+       "Body": "g2-2",
+       "Attributes": {
+        "MessageGroupId": "g2",
+        "SequenceNumber": "<SequenceNumber#12>"
+       }
+      },
+      {
+       "MessageId": "<MessageId#13>",
+       "ReceiptHandle": "<ReceiptHandle#21>",
+       "MD5OfBody": "9fb0b2bcf7e0f9cbf4e7130b0b22d848",
+       "Body": "g2-3",
+       "Attributes": {
+        "MessageGroupId": "g2",
+        "SequenceNumber": "<SequenceNumber#14>"
+       }
+      }
+     ]
+    }
+   },
+   {
+    "op": "ReceiveMessage",
+    "ok": true,
+    "status": 200,
+    "response": {}
+   }
+  ]
+ },
+ {
+  "name": "fifo_recv_partial_delete_keeps_group_blocked",
+  "service": "sqs",
+  "steps": [
+   {
+    "op": "CreateQueue",
+    "ok": true,
+    "status": 200,
+    "response": {
+     "QueueUrl": "<endpoint>/<account>/${q1}"
+    }
+   },
+   {
+    "op": "SendMessage",
+    "ok": true,
+    "status": 200,
+    "response": {
+     "MD5OfMessageBody": "ae7be26cdaa742ca148068d5ac90eaca",
+     "MessageId": "<MessageId#1>",
+     "SequenceNumber": "<SequenceNumber#2>"
+    }
+   },
+   {
+    "op": "SendMessage",
+    "ok": true,
+    "status": 200,
+    "response": {
+     "MD5OfMessageBody": "aaf2f89992379705dac844c0a2a1d45f",
+     "MessageId": "<MessageId#3>",
+     "SequenceNumber": "<SequenceNumber#4>"
+    }
+   },
+   {
+    "op": "SendMessage",
+    "ok": true,
+    "status": 200,
+    "response": {
+     "MD5OfMessageBody": "9678f7a7939f457fa0d9353761e189c7",
+     "MessageId": "<MessageId#5>",
+     "SequenceNumber": "<SequenceNumber#6>"
+    }
+   },
+   {
+    "op": "ReceiveMessage",
+    "ok": true,
+    "status": 200,
+    "response": {
+     "Messages": [
+      {
+       "MessageId": "<MessageId#1>",
+       "ReceiptHandle": "<ReceiptHandle#7>",
+       "MD5OfBody": "ae7be26cdaa742ca148068d5ac90eaca",
+       "Body": "m1"
+      },
+      {
+       "MessageId": "<MessageId#3>",
+       "ReceiptHandle": "<ReceiptHandle#8>",
+       "MD5OfBody": "aaf2f89992379705dac844c0a2a1d45f",
+       "Body": "m2"
+      }
+     ]
+    }
+   },
+   {
+    "op": "DeleteMessage",
+    "ok": true,
+    "status": 200,
+    "response": {}
+   },
+   {
+    "op": "ReceiveMessage",
+    "ok": true,
+    "status": 200,
+    "response": {}
+   },
+   {
+    "op": "DeleteMessage",
+    "ok": true,
+    "status": 200,
+    "response": {}
+   },
+   {
+    "op": "ReceiveMessage",
+    "ok": true,
+    "status": 200,
+    "response": {
+     "Messages": [
+      {
+       "MessageId": "<MessageId#5>",
+       "ReceiptHandle": "<ReceiptHandle#9>",
+       "MD5OfBody": "9678f7a7939f457fa0d9353761e189c7",
+       "Body": "m3"
+      }
+     ]
+    }
+   }
+  ]
+ },
+ {
+  "name": "fifo_recv_visibility_expiry_redelivers_first",
+  "service": "sqs",
+  "steps": [
+   {
+    "op": "CreateQueue",
+    "ok": true,
+    "status": 200,
+    "response": {
+     "QueueUrl": "<endpoint>/<account>/${q1}"
+    }
+   },
+   {
+    "op": "SendMessage",
+    "ok": true,
+    "status": 200,
+    "response": {
+     "MD5OfMessageBody": "8b04d5e3775d298e78455efc5ca404d5",
+     "MessageId": "<MessageId#1>",
+     "SequenceNumber": "<SequenceNumber#2>"
+    }
+   },
+   {
+    "op": "SendMessage",
+    "ok": true,
+    "status": 200,
+    "response": {
+     "MD5OfMessageBody": "a9f0e61a137d86aa9db53465e0801612",
+     "MessageId": "<MessageId#3>",
+     "SequenceNumber": "<SequenceNumber#4>"
+    }
+   },
+   {
+    "op": "ReceiveMessage",
+    "ok": true,
+    "status": 200,
+    "response": {
+     "Messages": [
+      {
+       "MessageId": "<MessageId#1>",
+       "ReceiptHandle": "<ReceiptHandle#5>",
+       "MD5OfBody": "8b04d5e3775d298e78455efc5ca404d5",
+       "Body": "first",
+       "Attributes": {
+        "ApproximateReceiveCount": "1"
+       }
+      }
+     ]
+    }
+   },
+   {
+    "op": "ReceiveMessage",
+    "ok": true,
+    "status": 200,
+    "response": {}
+   },
+   {
+    "wait": 3.0
+   },
+   {
+    "op": "ReceiveMessage",
+    "ok": true,
+    "status": 200,
+    "response": {
+     "Messages": [
+      {
+       "MessageId": "<MessageId#1>",
+       "ReceiptHandle": "<ReceiptHandle#6>",
+       "MD5OfBody": "8b04d5e3775d298e78455efc5ca404d5",
+       "Body": "first",
+       "Attributes": {
+        "ApproximateReceiveCount": "2"
+       }
+      }
+     ]
+    }
+   }
+  ]
+ },
+ {
+  "name": "fifo_recv_change_visibility_zero_redelivers",
+  "service": "sqs",
+  "steps": [
+   {
+    "op": "CreateQueue",
+    "ok": true,
+    "status": 200,
+    "response": {
+     "QueueUrl": "<endpoint>/<account>/${q1}"
+    }
+   },
+   {
+    "op": "SendMessage",
+    "ok": true,
+    "status": 200,
+    "response": {
+     "MD5OfMessageBody": "8b04d5e3775d298e78455efc5ca404d5",
+     "MessageId": "<MessageId#1>",
+     "SequenceNumber": "<SequenceNumber#2>"
+    }
+   },
+   {
+    "op": "SendMessage",
+    "ok": true,
+    "status": 200,
+    "response": {
+     "MD5OfMessageBody": "a9f0e61a137d86aa9db53465e0801612",
+     "MessageId": "<MessageId#3>",
+     "SequenceNumber": "<SequenceNumber#4>"
+    }
+   },
+   {
+    "op": "ReceiveMessage",
+    "ok": true,
+    "status": 200,
+    "response": {
+     "Messages": [
+      {
+       "MessageId": "<MessageId#1>",
+       "ReceiptHandle": "<ReceiptHandle#5>",
+       "MD5OfBody": "8b04d5e3775d298e78455efc5ca404d5",
+       "Body": "first"
+      }
+     ]
+    }
+   },
+   {
+    "op": "ReceiveMessage",
+    "ok": true,
+    "status": 200,
+    "response": {}
+   },
+   {
+    "op": "ChangeMessageVisibility",
+    "ok": true,
+    "status": 200,
+    "response": {}
+   },
+   {
+    "op": "ReceiveMessage",
+    "ok": true,
+    "status": 200,
+    "response": {
+     "Messages": [
+      {
+       "MessageId": "<MessageId#1>",
+       "ReceiptHandle": "<ReceiptHandle#6>",
+       "MD5OfBody": "8b04d5e3775d298e78455efc5ca404d5",
+       "Body": "first",
+       "Attributes": {
+        "ApproximateReceiveCount": "2"
+       }
+      }
+     ]
+    }
+   }
+  ]
+ },
+ {
+  "name": "fifo_recv_request_attempt_id_retry_and_standard",
+  "service": "sqs",
+  "steps": [
+   {
+    "op": "CreateQueue",
+    "ok": true,
+    "status": 200,
+    "response": {
+     "QueueUrl": "<endpoint>/<account>/${q1}"
+    }
+   },
+   {
+    "op": "SendMessage",
+    "ok": true,
+    "status": 200,
+    "response": {
+     "MD5OfMessageBody": "ae7be26cdaa742ca148068d5ac90eaca",
+     "MessageId": "<MessageId#1>",
+     "SequenceNumber": "<SequenceNumber#2>"
+    }
+   },
+   {
+    "op": "SendMessage",
+    "ok": true,
+    "status": 200,
+    "response": {
+     "MD5OfMessageBody": "aaf2f89992379705dac844c0a2a1d45f",
+     "MessageId": "<MessageId#3>",
+     "SequenceNumber": "<SequenceNumber#4>"
+    }
+   },
+   {
+    "op": "ReceiveMessage",
+    "ok": true,
+    "status": 200,
+    "response": {
+     "Messages": [
+      {
+       "MessageId": "<MessageId#1>",
+       "ReceiptHandle": "<ReceiptHandle#5>",
+       "MD5OfBody": "ae7be26cdaa742ca148068d5ac90eaca",
+       "Body": "m1"
+      }
+     ]
+    }
+   },
+   {
+    "op": "ReceiveMessage",
+    "ok": true,
+    "status": 200,
+    "response": {
+     "Messages": [
+      {
+       "MessageId": "<MessageId#1>",
+       "ReceiptHandle": "<ReceiptHandle#6>",
+       "MD5OfBody": "ae7be26cdaa742ca148068d5ac90eaca",
+       "Body": "m1"
+      }
+     ]
+    }
+   },
+   {
+    "op": "ReceiveMessage",
+    "ok": true,
+    "status": 200,
+    "response": {}
+   },
+   {
+    "op": "DeleteMessage",
+    "ok": true,
+    "status": 200,
+    "response": {}
+   },
+   {
+    "op": "ReceiveMessage",
+    "ok": false,
+    "status": 400,
+    "error": {
+     "Code": "InvalidParameterValue",
+     "Message": "Value attempt-1 for parameter ReceiveRequestAttemptId is invalid. Reason: The receiveRequestAttemptId is not valid anymore since the receive call is not retryable."
+    }
+   },
+   {
+    "op": "CreateQueue",
+    "ok": true,
+    "status": 200,
+    "response": {
+     "QueueUrl": "<endpoint>/<account>/${q2}"
+    }
+   },
+   {
+    "op": "ReceiveMessage",
+    "ok": true,
+    "status": 200,
+    "response": {}
+   }
+  ]
+ },
+ {
+  "name": "fifo_recv_system_attributes_and_sequence_order",
+  "service": "sqs",
+  "steps": [
+   {
+    "op": "CreateQueue",
+    "ok": true,
+    "status": 200,
+    "response": {
+     "QueueUrl": "<endpoint>/<account>/${q1}"
+    }
+   },
+   {
+    "op": "SendMessage",
+    "ok": true,
+    "status": 200,
+    "response": {
+     "MD5OfMessageBody": "8ddf878039b70767c4a5bcf4f0c4f65e",
+     "MessageId": "<MessageId#1>",
+     "SequenceNumber": "<SequenceNumber#2>"
+    }
+   },
+   {
+    "op": "SendMessage",
+    "ok": true,
+    "status": 200,
+    "response": {
+     "MD5OfMessageBody": "fac989447cad2edbc89fbcba70003b36",
+     "MessageId": "<MessageId#3>",
+     "SequenceNumber": "<SequenceNumber#4>"
+    }
+   },
+   {
+    "op": "SendMessage",
+    "ok": true,
+    "status": 200,
+    "response": {
+     "MD5OfMessageBody": "c0828e0381730befd1f7a025057c74fb",
+     "MessageId": "<MessageId#5>",
+     "SequenceNumber": "<SequenceNumber#6>"
+    }
+   },
+   {
+    "op": "SendMessage",
+    "ok": true,
+    "status": 200,
+    "response": {
+     "MD5OfMessageBody": "7e7cb6814b74d6596098fc80127569a5",
+     "MessageId": "<MessageId#7>",
+     "SequenceNumber": "<SequenceNumber#8>"
+    }
+   },
+   {
+    "op": "ReceiveMessage",
+    "ok": true,
+    "status": 200,
+    "response": {
+     "Messages": [
+      {
+       "MessageId": "<MessageId#1>",
+       "ReceiptHandle": "<ReceiptHandle#9>",
+       "MD5OfBody": "8ddf878039b70767c4a5bcf4f0c4f65e",
+       "Body": "s1",
+       "Attributes": {
+        "MessageGroupId": "g1",
+        "MessageDeduplicationId": "d1",
+        "SequenceNumber": "<SequenceNumber#2>"
+       }
+      },
+      {
+       "MessageId": "<MessageId#3>",
+       "ReceiptHandle": "<ReceiptHandle#10>",
+       "MD5OfBody": "fac989447cad2edbc89fbcba70003b36",
+       "Body": "s2",
+       "Attributes": {
+        "MessageGroupId": "g1",
+        "MessageDeduplicationId": "d2",
+        "SequenceNumber": "<SequenceNumber#4>"
+       }
+      },
+      {
+       "MessageId": "<MessageId#5>",
+       "ReceiptHandle": "<ReceiptHandle#11>",
+       "MD5OfBody": "c0828e0381730befd1f7a025057c74fb",
+       "Body": "s3",
+       "Attributes": {
+        "MessageGroupId": "g1",
+        "MessageDeduplicationId": "d3",
+        "SequenceNumber": "<SequenceNumber#6>"
+       }
+      },
+      {
+       "MessageId": "<MessageId#7>",
+       "ReceiptHandle": "<ReceiptHandle#12>",
+       "MD5OfBody": "7e7cb6814b74d6596098fc80127569a5",
+       "Body": "s4",
+       "Attributes": {
+        "MessageGroupId": "g2",
+        "MessageDeduplicationId": "d4",
+        "SequenceNumber": "<SequenceNumber#8>"
+       }
+      }
+     ]
+    }
+   },
+   {
+    "op": "ChangeMessageVisibility",
+    "ok": true,
+    "status": 200,
+    "response": {}
+   },
+   {
+    "op": "ReceiveMessage",
+    "ok": true,
+    "status": 200,
+    "response": {
+     "Messages": [
+      {
+       "MessageId": "<MessageId#1>",
+       "ReceiptHandle": "<ReceiptHandle#13>",
+       "MD5OfBody": "8ddf878039b70767c4a5bcf4f0c4f65e",
+       "Body": "s1",
+       "Attributes": {
+        "SenderId": "<sender>",
+        "ApproximateFirstReceiveTimestamp": "<time>",
+        "ApproximateReceiveCount": "2",
+        "SentTimestamp": "<time>",
+        "SequenceNumber": "<SequenceNumber#2>",
+        "MessageDeduplicationId": "d1",
+        "MessageGroupId": "g1"
+       }
+      }
+     ]
+    }
+   }
+  ]
+ },
+ {
+  "name": "fifo_dlq_mismatched_queue_types_rejected",
+  "service": "sqs",
+  "steps": [
+   {
+    "op": "CreateQueue",
+    "ok": true,
+    "status": 200,
+    "response": {
+     "QueueUrl": "<endpoint>/<account>/${q1}"
+    }
+   },
+   {
+    "op": "CreateQueue",
+    "ok": true,
+    "status": 200,
+    "response": {
+     "QueueUrl": "<endpoint>/<account>/${q2}"
+    }
+   },
+   {
+    "op": "GetQueueAttributes",
+    "ok": true,
+    "status": 200,
+    "response": {
+     "Attributes": {
+      "QueueArn": "arn:aws:sqs:ap-southeast-1:<account>:${q1}"
+     }
+    }
+   },
+   {
+    "op": "GetQueueAttributes",
+    "ok": true,
+    "status": 200,
+    "response": {
+     "Attributes": {
+      "QueueArn": "arn:aws:sqs:ap-southeast-1:<account>:${q2}"
+     }
+    }
+   },
+   {
+    "op": "SetQueueAttributes",
+    "ok": false,
+    "status": 400,
+    "error": {
+     "Code": "InvalidParameterValue",
+     "Message": "Value {\"deadLetterTargetArn\":\"arn:aws:sqs:ap-southeast-1:<account>:${q2}\",\"maxReceiveCount\":2} for parameter RedrivePolicy is invalid. Reason: Dead-letter queue must be same type of queue as the source.."
+    }
+   },
+   {
+    "op": "SetQueueAttributes",
+    "ok": false,
+    "status": 400,
+    "error": {
+     "Code": "InvalidParameterValue",
+     "Message": "Value {\"deadLetterTargetArn\":\"arn:aws:sqs:ap-southeast-1:<account>:${q1}\",\"maxReceiveCount\":2} for parameter RedrivePolicy is invalid. Reason: Dead-letter queue must be same type of queue as the source.."
+    }
+   }
+  ]
+ },
+ {
+  "name": "fifo_dlq_redrive_and_list_source_queues",
+  "service": "sqs",
+  "steps": [
+   {
+    "op": "CreateQueue",
+    "ok": true,
+    "status": 200,
+    "response": {
+     "QueueUrl": "<endpoint>/<account>/${q1}"
+    }
+   },
+   {
+    "op": "GetQueueAttributes",
+    "ok": true,
+    "status": 200,
+    "response": {
+     "Attributes": {
+      "QueueArn": "arn:aws:sqs:ap-southeast-1:<account>:${q1}"
+     }
+    }
+   },
+   {
+    "op": "CreateQueue",
+    "ok": true,
+    "status": 200,
+    "response": {
+     "QueueUrl": "<endpoint>/<account>/${q2}"
+    }
+   },
+   {
+    "op": "ListDeadLetterSourceQueues",
+    "ok": true,
+    "status": 200,
+    "response": {
+     "queueUrls": [
+      "<endpoint>/<account>/${q2}"
+     ]
+    }
+   },
+   {
+    "op": "SendMessage",
+    "ok": true,
+    "status": 200,
+    "response": {
+     "MD5OfMessageBody": "35393c24384b8862798716628f7bc6f4",
+     "MessageId": "<MessageId#1>",
+     "SequenceNumber": "<SequenceNumber#2>"
+    }
+   },
+   {
+    "op": "ReceiveMessage",
+    "ok": true,
+    "status": 200,
+    "response": {
+     "Messages": [
+      {
+       "MessageId": "<MessageId#1>",
+       "ReceiptHandle": "<ReceiptHandle#3>",
+       "MD5OfBody": "35393c24384b8862798716628f7bc6f4",
+       "Body": "poison"
+      }
+     ]
+    }
+   },
+   {
+    "wait": 2.0
+   },
+   {
+    "op": "ReceiveMessage",
+    "ok": true,
+    "status": 200,
+    "response": {
+     "Messages": [
+      {
+       "MessageId": "<MessageId#1>",
+       "ReceiptHandle": "<ReceiptHandle#4>",
+       "MD5OfBody": "35393c24384b8862798716628f7bc6f4",
+       "Body": "poison"
+      }
+     ]
+    }
+   },
+   {
+    "wait": 2.0
+   },
+   {
+    "op": "ReceiveMessage",
+    "ok": true,
+    "status": 200,
+    "response": {}
+   },
+   {
+    "op": "ReceiveMessage",
+    "ok": true,
+    "status": 200,
+    "response": {
+     "Messages": [
+      {
+       "MessageId": "<MessageId#1>",
+       "ReceiptHandle": "<ReceiptHandle#5>",
+       "MD5OfBody": "35393c24384b8862798716628f7bc6f4",
+       "Body": "poison",
+       "Attributes": {
+        "MessageGroupId": "g1",
+        "MessageDeduplicationId": "<uuid>",
+        "SequenceNumber": "<SequenceNumber#6>",
+        "DeadLetterQueueSourceArn": "arn:aws:sqs:ap-southeast-1:<account>:${q2}"
+       }
+      }
+     ]
+    }
+   }
+  ]
+ },
+ {
+  "name": "fifo_dlq_poison_move_unblocks_group",
+  "service": "sqs",
+  "steps": [
+   {
+    "op": "CreateQueue",
+    "ok": true,
+    "status": 200,
+    "response": {
+     "QueueUrl": "<endpoint>/<account>/${q1}"
+    }
+   },
+   {
+    "op": "GetQueueAttributes",
+    "ok": true,
+    "status": 200,
+    "response": {
+     "Attributes": {
+      "QueueArn": "arn:aws:sqs:ap-southeast-1:<account>:${q1}"
+     }
+    }
+   },
+   {
+    "op": "CreateQueue",
+    "ok": true,
+    "status": 200,
+    "response": {
+     "QueueUrl": "<endpoint>/<account>/${q2}"
+    }
+   },
+   {
+    "op": "SendMessage",
+    "ok": true,
+    "status": 200,
+    "response": {
+     "MD5OfMessageBody": "35393c24384b8862798716628f7bc6f4",
+     "MessageId": "<MessageId#1>",
+     "SequenceNumber": "<SequenceNumber#2>"
+    }
+   },
+   {
+    "op": "SendMessage",
+    "ok": true,
+    "status": 200,
+    "response": {
+     "MD5OfMessageBody": "741839f346d6e8126ae38ee76a96fd12",
+     "MessageId": "<MessageId#3>",
+     "SequenceNumber": "<SequenceNumber#4>"
+    }
+   },
+   {
+    "op": "ReceiveMessage",
+    "ok": true,
+    "status": 200,
+    "response": {
+     "Messages": [
+      {
+       "MessageId": "<MessageId#1>",
+       "ReceiptHandle": "<ReceiptHandle#5>",
+       "MD5OfBody": "35393c24384b8862798716628f7bc6f4",
+       "Body": "poison"
+      }
+     ]
+    }
+   },
+   {
+    "wait": 2.0
+   },
+   {
+    "op": "ReceiveMessage",
+    "ok": true,
+    "status": 200,
+    "response": {
+     "Messages": [
+      {
+       "MessageId": "<MessageId#3>",
+       "ReceiptHandle": "<ReceiptHandle#6>",
+       "MD5OfBody": "741839f346d6e8126ae38ee76a96fd12",
+       "Body": "healthy"
+      }
+     ]
+    }
+   },
+   {
+    "op": "ReceiveMessage",
+    "ok": true,
+    "status": 200,
+    "response": {
+     "Messages": [
+      {
+       "MessageId": "<MessageId#1>",
+       "ReceiptHandle": "<ReceiptHandle#7>",
+       "MD5OfBody": "35393c24384b8862798716628f7bc6f4",
+       "Body": "poison"
+      }
+     ]
+    }
+   }
+  ]
+ },
+ {
+  "name": "standard_queue_message_group_id_accepted",
+  "service": "sqs",
+  "steps": [
+   {
+    "op": "CreateQueue",
+    "ok": true,
+    "status": 200,
+    "response": {
+     "QueueUrl": "<endpoint>/<account>/${q1}"
+    }
+   },
+   {
+    "op": "SendMessage",
+    "ok": true,
+    "status": 200,
+    "response": {
+     "MD5OfMessageBody": "76503584723712a2c31642eae7dcddb7",
+     "MessageId": "<MessageId#1>"
+    }
+   },
+   {
+    "op": "ReceiveMessage",
+    "ok": true,
+    "status": 200,
+    "response": {
+     "Messages": [
+      {
+       "MessageId": "<MessageId#1>",
+       "ReceiptHandle": "<ReceiptHandle#2>",
+       "MD5OfBody": "76503584723712a2c31642eae7dcddb7",
+       "Body": "fair-msg",
+       "Attributes": {
+        "MessageGroupId": "tenant-1"
+       }
+      }
+     ]
+    }
+   },
+   {
+    "op": "DeleteMessage",
+    "ok": true,
+    "status": 200,
+    "response": {}
+   },
+   {
+    "op": "SendMessage",
+    "ok": false,
+    "status": 400,
+    "error": {
+     "Code": "InvalidParameterValue",
+     "Message": "Value d1 for parameter MessageDeduplicationId is invalid. Reason: The request include parameter that is not valid for this queue type."
+    }
+   },
+   {
+    "op": "SendMessage",
+    "ok": false,
+    "status": 400,
+    "error": {
+     "Code": "InvalidParameterValue",
+     "Message": "Value d2 for parameter MessageDeduplicationId is invalid. Reason: The request include parameter that is not valid for this queue type."
+    }
+   }
+  ]
+ },
+ {
+  "name": "standard_queue_message_group_id_non_blocking",
+  "service": "sqs",
+  "steps": [
+   {
+    "op": "CreateQueue",
+    "ok": true,
+    "status": 200,
+    "response": {
+     "QueueUrl": "<endpoint>/<account>/${q1}"
+    }
+   },
+   {
+    "op": "SendMessage",
+    "ok": true,
+    "status": 200,
+    "response": {
+     "MD5OfMessageBody": "5e84af91d4ac0dd50cf49080cecd2d65",
+     "MessageId": "<MessageId#1>"
+    }
+   },
+   {
+    "op": "ReceiveMessage",
+    "ok": true,
+    "status": 200,
+    "response": {
+     "Messages": [
+      {
+       "MessageId": "<MessageId#1>",
+       "ReceiptHandle": "<ReceiptHandle#2>",
+       "MD5OfBody": "5e84af91d4ac0dd50cf49080cecd2d65",
+       "Body": "t1-msg1"
+      }
+     ]
+    }
+   },
+   {
+    "op": "SendMessage",
+    "ok": true,
+    "status": 200,
+    "response": {
+     "MD5OfMessageBody": "6680b137d7cc43e60aa04363c9677c98",
+     "MessageId": "<MessageId#3>"
+    }
+   },
+   {
+    "op": "ReceiveMessage",
+    "ok": true,
+    "status": 200,
+    "response": {
+     "Messages": [
+      {
+       "MessageId": "<MessageId#3>",
+       "ReceiptHandle": "<ReceiptHandle#4>",
+       "MD5OfBody": "6680b137d7cc43e60aa04363c9677c98",
+       "Body": "t1-msg2",
+       "Attributes": {
+        "MessageGroupId": "tenant-1"
+       }
+      }
+     ]
+    }
+   },
+   {
+    "op": "SendMessage",
+    "ok": false,
+    "status": 400,
+    "error": {
+     "Code": "InvalidParameterValue",
+     "Message": "Value tenant 1 for parameter MessageGroupId is invalid. Reason: MessageGroupId can only include alphanumeric and punctuation characters. 1 to 128 in length."
+    }
+   }
+  ]
+ },
+ {
+  "name": "batch_send_counts_0_1_10_11_standard_and_fifo",
+  "service": "sqs",
+  "steps": [
+   {
+    "op": "CreateQueue",
+    "ok": true,
+    "status": 200,
+    "response": {
+     "QueueUrl": "<endpoint>/<account>/${q1}"
+    }
+   },
+   {
+    "op": "SendMessageBatch",
+    "ok": false,
+    "status": 400,
+    "error": {
+     "Code": "AWS.SimpleQueueService.EmptyBatchRequest",
+     "Message": "There should be at least one SendMessageBatchRequestEntry in the request."
+    }
+   },
+   {
+    "op": "SendMessageBatch",
+    "ok": true,
+    "status": 200,
+    "response": {
+     "Successful": [
+      {
+       "Id": "s1",
+       "MessageId": "<MessageId#1>",
+       "MD5OfMessageBody": "edbab45572c72a5d9440b40bcc0500c0"
+      }
+     ]
+    }
+   },
+   {
+    "op": "SendMessageBatch",
+    "ok": true,
+    "status": 200,
+    "response": {
+     "Successful": [
+      {
+       "Id": "m1",
+       "MessageId": "<MessageId#2>",
+       "MD5OfMessageBody": "c4ca4238a0b923820dcc509a6f75849b"
+      },
+      {
+       "Id": "m2",
+       "MessageId": "<MessageId#3>",
+       "MD5OfMessageBody": "c81e728d9d4c2f636f067f89cc14862c"
+      },
+      {
+       "Id": "m3",
+       "MessageId": "<MessageId#4>",
+       "MD5OfMessageBody": "eccbc87e4b5ce2fe28308fd9f2a7baf3"
+      },
+      {
+       "Id": "m4",
+       "MessageId": "<MessageId#5>",
+       "MD5OfMessageBody": "a87ff679a2f3e71d9181a67b7542122c"
+      },
+      {
+       "Id": "m5",
+       "MessageId": "<MessageId#6>",
+       "MD5OfMessageBody": "e4da3b7fbbce2345d7772b0674a318d5"
+      },
+      {
+       "Id": "m6",
+       "MessageId": "<MessageId#7>",
+       "MD5OfMessageBody": "1679091c5a880faf6fb5e6087eb1b2dc"
+      },
+      {
+       "Id": "m7",
+       "MessageId": "<MessageId#8>",
+       "MD5OfMessageBody": "8f14e45fceea167a5a36dedd4bea2543"
+      },
+      {
+       "Id": "m8",
+       "MessageId": "<MessageId#9>",
+       "MD5OfMessageBody": "c9f0f895fb98ab9159f51fd0297e236d"
+      },
+      {
+       "Id": "m9",
+       "MessageId": "<MessageId#10>",
+       "MD5OfMessageBody": "45c48cce2e2d7fbdea1afc51c7c6ad26"
+      },
+      {
+       "Id": "m10",
+       "MessageId": "<MessageId#11>",
+       "MD5OfMessageBody": "d3d9446802a44259755d38e6d163e820"
+      }
+     ]
+    }
+   },
+   {
+    "op": "SendMessageBatch",
+    "ok": false,
+    "status": 400,
+    "error": {
+     "Code": "AWS.SimpleQueueService.TooManyEntriesInBatchRequest",
+     "Message": "Maximum number of entries per request are 10. You have sent 11."
+    }
+   },
+   {
+    "op": "CreateQueue",
+    "ok": true,
+    "status": 200,
+    "response": {
+     "QueueUrl": "<endpoint>/<account>/${q2}"
+    }
+   },
+   {
+    "op": "SendMessageBatch",
+    "ok": false,
+    "status": 400,
+    "error": {
+     "Code": "AWS.SimpleQueueService.EmptyBatchRequest",
+     "Message": "There should be at least one SendMessageBatchRequestEntry in the request."
+    }
+   },
+   {
+    "op": "SendMessageBatch",
+    "ok": true,
+    "status": 200,
+    "response": {
+     "Successful": [
+      {
+       "Id": "f1",
+       "MessageId": "<MessageId#12>",
+       "MD5OfMessageBody": "edbab45572c72a5d9440b40bcc0500c0",
+       "SequenceNumber": "<SequenceNumber#13>"
+      }
+     ]
+    }
+   },
+   {
+    "op": "SendMessageBatch",
+    "ok": true,
+    "status": 200,
+    "response": {
+     "Successful": [
+      {
+       "Id": "fm1",
+       "MessageId": "<MessageId#14>",
+       "MD5OfMessageBody": "c4ca4238a0b923820dcc509a6f75849b",
+       "SequenceNumber": "<SequenceNumber#15>"
+      },
+      {
+       "Id": "fm2",
+       "MessageId": "<MessageId#16>",
+       "MD5OfMessageBody": "c81e728d9d4c2f636f067f89cc14862c",
+       "SequenceNumber": "<SequenceNumber#17>"
+      },
+      {
+       "Id": "fm3",
+       "MessageId": "<MessageId#18>",
+       "MD5OfMessageBody": "eccbc87e4b5ce2fe28308fd9f2a7baf3",
+       "SequenceNumber": "<SequenceNumber#19>"
+      },
+      {
+       "Id": "fm4",
+       "MessageId": "<MessageId#20>",
+       "MD5OfMessageBody": "a87ff679a2f3e71d9181a67b7542122c",
+       "SequenceNumber": "<SequenceNumber#21>"
+      },
+      {
+       "Id": "fm5",
+       "MessageId": "<MessageId#22>",
+       "MD5OfMessageBody": "e4da3b7fbbce2345d7772b0674a318d5",
+       "SequenceNumber": "<SequenceNumber#23>"
+      },
+      {
+       "Id": "fm6",
+       "MessageId": "<MessageId#24>",
+       "MD5OfMessageBody": "1679091c5a880faf6fb5e6087eb1b2dc",
+       "SequenceNumber": "<SequenceNumber#25>"
+      },
+      {
+       "Id": "fm7",
+       "MessageId": "<MessageId#26>",
+       "MD5OfMessageBody": "8f14e45fceea167a5a36dedd4bea2543",
+       "SequenceNumber": "<SequenceNumber#27>"
+      },
+      {
+       "Id": "fm8",
+       "MessageId": "<MessageId#28>",
+       "MD5OfMessageBody": "c9f0f895fb98ab9159f51fd0297e236d",
+       "SequenceNumber": "<SequenceNumber#29>"
+      },
+      {
+       "Id": "fm9",
+       "MessageId": "<MessageId#30>",
+       "MD5OfMessageBody": "45c48cce2e2d7fbdea1afc51c7c6ad26",
+       "SequenceNumber": "<SequenceNumber#31>"
+      },
+      {
+       "Id": "fm10",
+       "MessageId": "<MessageId#32>",
+       "MD5OfMessageBody": "d3d9446802a44259755d38e6d163e820",
+       "SequenceNumber": "<SequenceNumber#33>"
+      }
+     ]
+    }
+   },
+   {
+    "op": "SendMessageBatch",
+    "ok": false,
+    "status": 400,
+    "error": {
+     "Code": "AWS.SimpleQueueService.TooManyEntriesInBatchRequest",
+     "Message": "Maximum number of entries per request are 10. You have sent 11."
+    }
+   }
+  ]
+ },
+ {
+  "name": "batch_send_duplicate_and_invalid_ids",
+  "service": "sqs",
+  "steps": [
+   {
+    "op": "CreateQueue",
+    "ok": true,
+    "status": 200,
+    "response": {
+     "QueueUrl": "<endpoint>/<account>/${q1}"
+    }
+   },
+   {
+    "op": "SendMessageBatch",
+    "ok": false,
+    "status": 400,
+    "error": {
+     "Code": "AWS.SimpleQueueService.BatchEntryIdsNotDistinct",
+     "Message": "Id e1 repeated."
+    }
+   },
+   {
+    "op": "SendMessageBatch",
+    "ok": false,
+    "status": 400,
+    "error": {
+     "Code": "AWS.SimpleQueueService.InvalidBatchEntryId",
+     "Message": "A batch entry id can only contain alphanumeric characters, hyphens and underscores. It can be at most 80 letters long."
+    }
+   },
+   {
+    "op": "SendMessageBatch",
+    "ok": false,
+    "status": 400,
+    "error": {
+     "Code": "AWS.SimpleQueueService.InvalidBatchEntryId",
+     "Message": "A batch entry id can only contain alphanumeric characters, hyphens and underscores. It can be at most 80 letters long."
+    }
+   },
+   {
+    "op": "SendMessageBatch",
+    "ok": false,
+    "status": 400,
+    "error": {
+     "Code": "AWS.SimpleQueueService.InvalidBatchEntryId",
+     "Message": "A batch entry id can only contain alphanumeric characters, hyphens and underscores. It can be at most 80 letters long."
+    }
+   },
+   {
+    "op": "SendMessageBatch",
+    "ok": false,
+    "status": 400,
+    "error": {
+     "Code": "AWS.SimpleQueueService.InvalidBatchEntryId",
+     "Message": "A batch entry id can only contain alphanumeric characters, hyphens and underscores. It can be at most 80 letters long."
+    }
+   },
+   {
+    "op": "SendMessageBatch",
+    "ok": true,
+    "status": 200,
+    "response": {
+     "Successful": [
+      {
+       "Id": "0123456789-abcdefgh_0123456789-abcdefgh_0123456789-abcdefgh_0123456789-abcdefgh_",
+       "MessageId": "<MessageId#1>",
+       "MD5OfMessageBody": "0cc175b9c0f1b6a831c399e269772661"
+      }
+     ]
+    }
+   }
+  ]
+ },
+ {
+  "name": "batch_send_standard_mixed_invalid_entries",
+  "service": "sqs",
+  "steps": [
+   {
+    "op": "CreateQueue",
+    "ok": true,
+    "status": 200,
+    "response": {
+     "QueueUrl": "<endpoint>/<account>/${q1}"
+    }
+   },
+   {
+    "op": "SendMessageBatch",
+    "ok": true,
+    "status": 200,
+    "response": {
+     "Successful": [
+      {
+       "Id": "ok1",
+       "MessageId": "<MessageId#1>",
+       "MD5OfMessageBody": "9f7d0ee82b6a6ca7ddeae841f3253059"
+      }
+     ],
+     "Failed": [
+      {
+       "Id": "bad_char",
+       "SenderFault": true,
+       "Code": "InvalidMessageContents",
+       "Message": "Invalid binary character '#x0' was found in the message body, the set of allowed characters is #x9 | #xA | #xD | [#x20-#xD7FF] | [#xE000-#xFFFD] | [#x10000-#x10FFFF]."
+      }
+     ]
+    }
+   },
+   {
+    "op": "SendMessageBatch",
+    "ok": true,
+    "status": 200,
+    "response": {
+     "Successful": [
+      {
+       "Id": "ok2",
+       "MessageId": "<MessageId#2>",
+       "MD5OfMessageBody": "9f7d0ee82b6a6ca7ddeae841f3253059"
+      }
+     ],
+     "Failed": [
+      {
+       "Id": "bad_delay_hi",
+       "SenderFault": true,
+       "Code": "InvalidParameterValue",
+       "Message": "Value 901 for parameter DelaySeconds is invalid. Reason: DelaySeconds must be >= 0 and <= 900."
+      }
+     ]
+    }
+   },
+   {
+    "op": "SendMessageBatch",
+    "ok": true,
+    "status": 200,
+    "response": {
+     "Successful": [
+      {
+       "Id": "ok3",
+       "MessageId": "<MessageId#3>",
+       "MD5OfMessageBody": "9f7d0ee82b6a6ca7ddeae841f3253059"
+      }
+     ],
+     "Failed": [
+      {
+       "Id": "bad_delay_lo",
+       "SenderFault": true,
+       "Code": "InvalidParameterValue",
+       "Message": "Value -1 for parameter DelaySeconds is invalid. Reason: DelaySeconds must be >= 0 and <= 900."
+      }
+     ]
+    }
+   },
+   {
+    "op": "SendMessageBatch",
+    "ok": true,
+    "status": 200,
+    "response": {
+     "Successful": [
+      {
+       "Id": "ok4",
+       "MessageId": "<MessageId#4>",
+       "MD5OfMessageBody": "9f7d0ee82b6a6ca7ddeae841f3253059"
+      }
+     ],
+     "Failed": [
+      {
+       "Id": "bad_dedup",
+       "SenderFault": true,
+       "Code": "InvalidParameterValue",
+       "Message": "The request include parameter that is not valid for this queue type"
+      }
+     ]
+    }
+   },
+   {
+    "op": "SendMessageBatch",
+    "ok": true,
+    "status": 200,
+    "response": {
+     "Successful": [
+      {
+       "Id": "ok5",
+       "MessageId": "<MessageId#5>",
+       "MD5OfMessageBody": "9f7d0ee82b6a6ca7ddeae841f3253059"
+      }
+     ],
+     "Failed": [
+      {
+       "Id": "bad_empty",
+       "SenderFault": true,
+       "Code": "EmptyValue",
+       "Message": "No Value Found for SendMessageBatchRequestEntry.2.MessageBody."
+      }
+     ]
+    }
+   },
+   {
+    "op": "SendMessageBatch",
+    "ok": true,
+    "status": 200,
+    "response": {
+     "Successful": [
+      {
+       "Id": "ok6",
+       "MessageId": "<MessageId#6>",
+       "MD5OfMessageBody": "9f7d0ee82b6a6ca7ddeae841f3253059"
+      }
+     ],
+     "Failed": [
+      {
+       "Id": "bad_size",
+       "SenderFault": true,
+       "Code": "InvalidParameterValue",
+       "Message": "One or more parameters cannot be validated. Reason: Message must be shorter than 1024 bytes."
+      }
+     ]
+    }
+   },
+   {
+    "op": "SendMessageBatch",
+    "ok": true,
+    "status": 200,
+    "response": {
+     "Successful": [
+      {
+       "Id": "ok7",
+       "MessageId": "<MessageId#7>",
+       "MD5OfMessageBody": "9f7d0ee82b6a6ca7ddeae841f3253059"
+      }
+     ],
+     "Failed": [
+      {
+       "Id": "bad_attr",
+       "SenderFault": true,
+       "Code": "InvalidParameterValue",
+       "Message": "You can't use message attribute names beginning with 'AWS.' or 'Amazon'. These strings are reserved for internal use."
+      }
+     ]
+    }
+   }
+  ]
+ },
+ {
+  "name": "batch_send_fifo_mixed_invalid_entries",
+  "service": "sqs",
+  "steps": [
+   {
+    "op": "CreateQueue",
+    "ok": true,
+    "status": 200,
+    "response": {
+     "QueueUrl": "<endpoint>/<account>/${q1}"
+    }
+   },
+   {
+    "op": "SendMessageBatch",
+    "ok": false,
+    "status": 400,
+    "error": {
+     "Code": "InvalidParameterValue",
+     "Message": "The request must contain the parameter MessageGroupId."
+    }
+   },
+   {
+    "op": "SendMessageBatch",
+    "ok": false,
+    "status": 400,
+    "error": {
+     "Code": "InvalidParameterValue",
+     "Message": "The queue should either have ContentBasedDeduplication enabled or MessageDeduplicationId provided explicitly"
+    }
+   },
+   {
+    "op": "SendMessageBatch",
+    "ok": false,
+    "status": 400,
+    "error": {
+     "Code": "InvalidParameterValue",
+     "Message": "Value 5 for parameter DelaySeconds is invalid. Reason: The request include parameter that is not valid for this queue type."
+    }
+   },
+   {
+    "op": "SendMessageBatch",
+    "ok": false,
+    "status": 400,
+    "error": {
+     "Code": "InvalidParameterValue",
+     "Message": "MessageGroupId can only include alphanumeric and punctuation characters. 1 to 128 in length"
+    }
+   },
+   {
+    "op": "SendMessageBatch",
+    "ok": false,
+    "status": 400,
+    "error": {
+     "Code": "InvalidParameterValue",
+     "Message": "Invalid binary character '#x0' was found in the message body, the set of allowed characters is #x9 | #xA | #xD | [#x20-#xD7FF] | [#xE000-#xFFFD] | [#x10000-#x10FFFF]."
+    }
+   },
+   {
+    "op": "SendMessageBatch",
+    "ok": true,
+    "status": 200,
+    "response": {
+     "Successful": [
+      {
+       "Id": "ok6",
+       "MessageId": "<MessageId#1>",
+       "MD5OfMessageBody": "9e3669d19b675bd57058fd4664205d2a",
+       "SequenceNumber": "<SequenceNumber#2>"
+      },
+      {
+       "Id": "zero_delay",
+       "MessageId": "<MessageId#3>",
+       "MD5OfMessageBody": "9e3669d19b675bd57058fd4664205d2a",
+       "SequenceNumber": "<SequenceNumber#4>"
+      }
+     ]
+    }
+   }
+  ]
+ },
+ {
+  "name": "batch_send_total_size_over_limit",
+  "service": "sqs",
+  "steps": [
+   {
+    "op": "CreateQueue",
+    "ok": true,
+    "status": 200,
+    "response": {
+     "QueueUrl": "<endpoint>/<account>/${q1}"
+    }
+   },
+   {
+    "op": "SendMessageBatch",
+    "ok": true,
+    "status": 200,
+    "response": {
+     "Successful": [
+      {
+       "Id": "s600a",
+       "MessageId": "<MessageId#1>",
+       "MD5OfMessageBody": "02add6875279e5424344f5774b66cca4"
+      },
+      {
+       "Id": "s600b",
+       "MessageId": "<MessageId#2>",
+       "MD5OfMessageBody": "02add6875279e5424344f5774b66cca4"
+      }
+     ]
+    }
+   },
+   {
+    "op": "SendMessageBatch",
+    "ok": true,
+    "status": 200,
+    "response": {
+     "Failed": [
+      {
+       "Id": "body_plus_attr",
+       "SenderFault": true,
+       "Code": "InvalidParameterValue",
+       "Message": "One or more parameters cannot be validated. Reason: Message must be shorter than 1024 bytes."
+      }
+     ]
+    }
+   },
+   {
+    "op": "SendMessageBatch",
+    "ok": true,
+    "status": 200,
+    "response": {
+     "Successful": [
+      {
+       "Id": "s500a",
+       "MessageId": "<MessageId#3>",
+       "MD5OfMessageBody": "292627f23e850cdc0404fc449d387ad5"
+      },
+      {
+       "Id": "s500b",
+       "MessageId": "<MessageId#4>",
+       "MD5OfMessageBody": "292627f23e850cdc0404fc449d387ad5"
+      }
+     ]
+    }
+   }
+  ]
+ },
+ {
+  "name": "batch_send_fifo_duplicate_dedup_in_batch",
+  "service": "sqs",
+  "steps": [
+   {
+    "op": "CreateQueue",
+    "ok": true,
+    "status": 200,
+    "response": {
+     "QueueUrl": "<endpoint>/<account>/${q1}"
+    }
+   },
+   {
+    "op": "SendMessageBatch",
+    "ok": true,
+    "status": 200,
+    "response": {
+     "Successful": [
+      {
+       "Id": "e1",
+       "MessageId": "<MessageId#1>",
+       "MD5OfMessageBody": "8b04d5e3775d298e78455efc5ca404d5",
+       "SequenceNumber": "<SequenceNumber#2>"
+      },
+      {
+       "Id": "e2",
+       "MessageId": "<MessageId#1>",
+       "MD5OfMessageBody": "a9f0e61a137d86aa9db53465e0801612",
+       "SequenceNumber": "<SequenceNumber#2>"
+      },
+      {
+       "Id": "e3",
+       "MessageId": "<MessageId#3>",
+       "MD5OfMessageBody": "dd5c8bf51558ffcbe5007071908e9524",
+       "SequenceNumber": "<SequenceNumber#4>"
+      }
+     ]
+    }
+   },
+   {
+    "op": "ReceiveMessage",
+    "ok": true,
+    "status": 200,
+    "response": {
+     "Messages": [
+      {
+       "MessageId": "<MessageId#1>",
+       "ReceiptHandle": "<ReceiptHandle#5>",
+       "MD5OfBody": "8b04d5e3775d298e78455efc5ca404d5",
+       "Body": "first",
+       "Attributes": {
+        "MessageDeduplicationId": "same-d",
+        "SequenceNumber": "<SequenceNumber#2>"
+       }
+      },
+      {
+       "MessageId": "<MessageId#3>",
+       "ReceiptHandle": "<ReceiptHandle#6>",
+       "MD5OfBody": "dd5c8bf51558ffcbe5007071908e9524",
+       "Body": "third",
+       "Attributes": {
+        "MessageDeduplicationId": "other-d",
+        "SequenceNumber": "<SequenceNumber#4>"
+       }
+      }
+     ]
+    }
+   },
+   {
+    "op": "ReceiveMessage",
+    "ok": true,
+    "status": 200,
+    "response": {}
+   },
+   {
+    "op": "CreateQueue",
+    "ok": true,
+    "status": 200,
+    "response": {
+     "QueueUrl": "<endpoint>/<account>/${q2}"
+    }
+   },
+   {
+    "op": "SendMessageBatch",
+    "ok": true,
+    "status": 200,
+    "response": {
+     "Successful": [
+      {
+       "Id": "c1",
+       "MessageId": "<MessageId#7>",
+       "MD5OfMessageBody": "59a759796aa0155c2b410f29a8d337ce",
+       "SequenceNumber": "<SequenceNumber#8>"
+      },
+      {
+       "Id": "c2",
+       "MessageId": "<MessageId#7>",
+       "MD5OfMessageBody": "59a759796aa0155c2b410f29a8d337ce",
+       "SequenceNumber": "<SequenceNumber#8>"
+      }
+     ]
+    }
+   },
+   {
+    "op": "ReceiveMessage",
+    "ok": true,
+    "status": 200,
+    "response": {
+     "Messages": [
+      {
+       "MessageId": "<MessageId#7>",
+       "ReceiptHandle": "<ReceiptHandle#9>",
+       "MD5OfBody": "59a759796aa0155c2b410f29a8d337ce",
+       "Body": "dup-cbd"
+      }
+     ]
+    }
+   },
+   {
+    "op": "ReceiveMessage",
+    "ok": true,
+    "status": 200,
+    "response": {}
+   }
+  ]
+ },
+ {
+  "name": "batch_send_attributes_and_result_fields",
+  "service": "sqs",
+  "steps": [
+   {
+    "op": "CreateQueue",
+    "ok": true,
+    "status": 200,
+    "response": {
+     "QueueUrl": "<endpoint>/<account>/${q1}"
+    }
+   },
+   {
+    "op": "SendMessageBatch",
+    "ok": true,
+    "status": 200,
+    "response": {
+     "Successful": [
+      {
+       "Id": "with_attrs",
+       "MessageId": "<MessageId#1>",
+       "MD5OfMessageBody": "321c3cf486ed509164edec1e1981fec8",
+       "MD5OfMessageAttributes": "e3ccd38b80a5499e27c5e7112a543480",
+       "SequenceNumber": "<SequenceNumber#2>"
+      },
+      {
+       "Id": "no_attrs",
+       "MessageId": "<MessageId#3>",
+       "MD5OfMessageBody": "ac7938d40cfc2307e2bf325d28e7884e",
+       "SequenceNumber": "<SequenceNumber#4>"
+      }
+     ]
+    }
+   },
+   {
+    "op": "ReceiveMessage",
+    "ok": true,
+    "status": 200,
+    "response": {
+     "Messages": [
+      {
+       "MessageId": "<MessageId#1>",
+       "ReceiptHandle": "<ReceiptHandle#5>",
+       "MD5OfBody": "321c3cf486ed509164edec1e1981fec8",
+       "Body": "payload",
+       "MD5OfMessageAttributes": "e3ccd38b80a5499e27c5e7112a543480",
+       "MessageAttributes": {
+        "b": {
+         "BinaryValue": {
+          "$len": 9,
+          "$md5": "6ecf633aff62ebaa5d9148c3ebaa3610",
+          "$text": "bin-bytes"
+         },
+         "DataType": "Binary"
+        },
+        "n": {
+         "StringValue": "42",
+         "DataType": "Number"
+        },
+        "s": {
+         "StringValue": "hello",
+         "DataType": "String"
+        }
+       }
+      },
+      {
+       "MessageId": "<MessageId#3>",
+       "ReceiptHandle": "<ReceiptHandle#6>",
+       "MD5OfBody": "ac7938d40cfc2307e2bf325d28e7884e",
+       "Body": "plain"
+      }
+     ]
+    }
+   },
+   {
+    "op": "CreateQueue",
+    "ok": true,
+    "status": 200,
+    "response": {
+     "QueueUrl": "<endpoint>/<account>/${q2}"
+    }
+   },
+   {
+    "op": "SendMessageBatch",
+    "ok": true,
+    "status": 200,
+    "response": {
+     "Successful": [
+      {
+       "Id": "ok_std",
+       "MessageId": "<MessageId#7>",
+       "MD5OfMessageBody": "838bf1ab836c625261579ec6a839a73e",
+       "MD5OfMessageAttributes": "61bd5a5bdf1596afbeb45f87b55d1445"
+      }
+     ],
+     "Failed": [
+      {
+       "Id": "fail_std",
+       "SenderFault": true,
+       "Code": "InvalidParameterValue",
+       "Message": "The request include parameter that is not valid for this queue type"
+      }
+     ]
+    }
+   }
+  ]
+ },
+ {
+  "name": "batch_delete_validation_empty_11_dup_ids",
+  "service": "sqs",
+  "steps": [
+   {
+    "op": "CreateQueue",
+    "ok": true,
+    "status": 200,
+    "response": {
+     "QueueUrl": "<endpoint>/<account>/${q1}"
+    }
+   },
+   {
+    "op": "SendMessage",
+    "ok": true,
+    "status": 200,
+    "response": {
+     "MD5OfMessageBody": "ae7be26cdaa742ca148068d5ac90eaca",
+     "MessageId": "<MessageId#1>"
+    }
+   },
+   {
+    "op": "ReceiveMessage",
+    "ok": true,
+    "status": 200,
+    "response": {
+     "Messages": [
+      {
+       "MessageId": "<MessageId#1>",
+       "ReceiptHandle": "<ReceiptHandle#2>",
+       "MD5OfBody": "ae7be26cdaa742ca148068d5ac90eaca",
+       "Body": "m1"
+      }
+     ]
+    }
+   },
+   {
+    "op": "DeleteMessageBatch",
+    "ok": false,
+    "status": 400,
+    "error": {
+     "Code": "AWS.SimpleQueueService.EmptyBatchRequest",
+     "Message": "There should be at least one DeleteMessageBatchRequestEntry in the request."
+    }
+   },
+   {
+    "op": "DeleteMessageBatch",
+    "ok": false,
+    "status": 400,
+    "error": {
+     "Code": "AWS.SimpleQueueService.TooManyEntriesInBatchRequest",
+     "Message": "Maximum number of entries per request are 10. You have sent 11."
+    }
+   },
+   {
+    "op": "DeleteMessageBatch",
+    "ok": false,
+    "status": 400,
+    "error": {
+     "Code": "AWS.SimpleQueueService.BatchEntryIdsNotDistinct",
+     "Message": "Id dup repeated."
+    }
+   },
+   {
+    "op": "DeleteMessageBatch",
+    "ok": false,
+    "status": 400,
+    "error": {
+     "Code": "AWS.SimpleQueueService.InvalidBatchEntryId",
+     "Message": "A batch entry id can only contain alphanumeric characters, hyphens and underscores. It can be at most 80 letters long."
+    }
+   },
+   {
+    "op": "DeleteMessageBatch",
+    "ok": true,
+    "status": 200,
+    "response": {
+     "Successful": [
+      {
+       "Id": "ok1"
+      }
+     ]
+    }
+   }
+  ]
+ },
+ {
+  "name": "batch_delete_mixed_same_and_deleted_handles",
+  "service": "sqs",
+  "steps": [
+   {
+    "op": "CreateQueue",
+    "ok": true,
+    "status": 200,
+    "response": {
+     "QueueUrl": "<endpoint>/<account>/${q1}"
+    }
+   },
+   {
+    "op": "SendMessage",
+    "ok": true,
+    "status": 200,
+    "response": {
+     "MD5OfMessageBody": "ae7be26cdaa742ca148068d5ac90eaca",
+     "MessageId": "<MessageId#1>"
+    }
+   },
+   {
+    "op": "ReceiveMessage",
+    "ok": true,
+    "status": 200,
+    "response": {
+     "Messages": [
+      {
+       "MessageId": "<MessageId#1>",
+       "ReceiptHandle": "<ReceiptHandle#2>",
+       "MD5OfBody": "ae7be26cdaa742ca148068d5ac90eaca",
+       "Body": "m1"
+      }
+     ]
+    }
+   },
+   {
+    "op": "SendMessage",
+    "ok": true,
+    "status": 200,
+    "response": {
+     "MD5OfMessageBody": "aaf2f89992379705dac844c0a2a1d45f",
+     "MessageId": "<MessageId#3>"
+    }
+   },
+   {
+    "op": "ReceiveMessage",
+    "ok": true,
+    "status": 200,
+    "response": {
+     "Messages": [
+      {
+       "MessageId": "<MessageId#3>",
+       "ReceiptHandle": "<ReceiptHandle#4>",
+       "MD5OfBody": "aaf2f89992379705dac844c0a2a1d45f",
+       "Body": "m2"
+      }
+     ]
+    }
+   },
+   {
+    "op": "SendMessage",
+    "ok": true,
+    "status": 200,
+    "response": {
+     "MD5OfMessageBody": "9678f7a7939f457fa0d9353761e189c7",
+     "MessageId": "<MessageId#5>"
+    }
+   },
+   {
+    "op": "ReceiveMessage",
+    "ok": true,
+    "status": 200,
+    "response": {
+     "Messages": [
+      {
+       "MessageId": "<MessageId#5>",
+       "ReceiptHandle": "<ReceiptHandle#6>",
+       "MD5OfBody": "9678f7a7939f457fa0d9353761e189c7",
+       "Body": "m3"
+      }
+     ]
+    }
+   },
+   {
+    "op": "DeleteMessageBatch",
+    "ok": true,
+    "status": 200,
+    "response": {
+     "Successful": [
+      {
+       "Id": "ok"
+      }
+     ],
+     "Failed": [
+      {
+       "Id": "bad",
+       "SenderFault": true,
+       "Code": "ReceiptHandleIsInvalid",
+       "Message": "The input receipt handle is invalid."
+      }
+     ]
+    }
+   },
+   {
+    "op": "DeleteMessageBatch",
+    "ok": true,
+    "status": 200,
+    "response": {
+     "Successful": [
+      {
+       "Id": "same1"
+      },
+      {
+       "Id": "same2"
+      }
+     ]
+    }
+   },
+   {
+    "op": "DeleteMessage",
+    "ok": true,
+    "status": 200,
+    "response": {}
+   },
+   {
+    "op": "DeleteMessageBatch",
+    "ok": true,
+    "status": 200,
+    "response": {
+     "Successful": [
+      {
+       "Id": "already_del"
+      }
+     ],
+     "Failed": [
+      {
+       "Id": "bad2",
+       "SenderFault": true,
+       "Code": "ReceiptHandleIsInvalid",
+       "Message": "The input receipt handle is invalid."
+      }
+     ]
+    }
+   }
+  ]
+ },
+ {
+  "name": "batch_visibility_validation_and_invalid_timeouts",
+  "service": "sqs",
+  "steps": [
+   {
+    "op": "CreateQueue",
+    "ok": true,
+    "status": 200,
+    "response": {
+     "QueueUrl": "<endpoint>/<account>/${q1}"
+    }
+   },
+   {
+    "op": "SendMessage",
+    "ok": true,
+    "status": 200,
+    "response": {
+     "MD5OfMessageBody": "ae7be26cdaa742ca148068d5ac90eaca",
+     "MessageId": "<MessageId#1>"
+    }
+   },
+   {
+    "op": "ReceiveMessage",
+    "ok": true,
+    "status": 200,
+    "response": {
+     "Messages": [
+      {
+       "MessageId": "<MessageId#1>",
+       "ReceiptHandle": "<ReceiptHandle#2>",
+       "MD5OfBody": "ae7be26cdaa742ca148068d5ac90eaca",
+       "Body": "m1"
+      }
+     ]
+    }
+   },
+   {
+    "op": "SendMessage",
+    "ok": true,
+    "status": 200,
+    "response": {
+     "MD5OfMessageBody": "aaf2f89992379705dac844c0a2a1d45f",
+     "MessageId": "<MessageId#3>"
+    }
+   },
+   {
+    "op": "ReceiveMessage",
+    "ok": true,
+    "status": 200,
+    "response": {
+     "Messages": [
+      {
+       "MessageId": "<MessageId#3>",
+       "ReceiptHandle": "<ReceiptHandle#4>",
+       "MD5OfBody": "aaf2f89992379705dac844c0a2a1d45f",
+       "Body": "m2"
+      }
+     ]
+    }
+   },
+   {
+    "op": "ChangeMessageVisibilityBatch",
+    "ok": false,
+    "status": 400,
+    "error": {
+     "Code": "AWS.SimpleQueueService.EmptyBatchRequest",
+     "Message": "There should be at least one ChangeMessageVisibilityBatchRequestEntry in the request."
+    }
+   },
+   {
+    "op": "ChangeMessageVisibilityBatch",
+    "ok": false,
+    "status": 400,
+    "error": {
+     "Code": "AWS.SimpleQueueService.TooManyEntriesInBatchRequest",
+     "Message": "Maximum number of entries per request are 10. You have sent 11."
+    }
+   },
+   {
+    "op": "ChangeMessageVisibilityBatch",
+    "ok": false,
+    "status": 400,
+    "error": {
+     "Code": "AWS.SimpleQueueService.BatchEntryIdsNotDistinct",
+     "Message": "Id dup repeated."
+    }
+   },
+   {
+    "op": "ChangeMessageVisibilityBatch",
+    "ok": false,
+    "status": 400,
+    "error": {
+     "Code": "AWS.SimpleQueueService.InvalidBatchEntryId",
+     "Message": "A batch entry id can only contain alphanumeric characters, hyphens and underscores. It can be at most 80 letters long."
+    }
+   },
+   {
+    "op": "ChangeMessageVisibilityBatch",
+    "ok": true,
+    "status": 200,
+    "response": {
+     "Successful": [
+      {
+       "Id": "ok1"
+      }
+     ],
+     "Failed": [
+      {
+       "Id": "neg",
+       "SenderFault": true,
+       "Code": "InvalidParameterValue",
+       "Message": "Value -1 for parameter VisibilityTimeout is invalid. Reason: VisibilityTimeout must be an integer between 0 and 43200."
+      }
+     ]
+    }
+   },
+   {
+    "op": "ChangeMessageVisibilityBatch",
+    "ok": true,
+    "status": 200,
+    "response": {
+     "Successful": [
+      {
+       "Id": "ok2"
+      }
+     ],
+     "Failed": [
+      {
+       "Id": "over",
+       "SenderFault": true,
+       "Code": "InvalidParameterValue",
+       "Message": "Value 43201 for parameter VisibilityTimeout is invalid. Reason: VisibilityTimeout must be an integer between 0 and 43200."
+      }
+     ]
+    }
+   }
+  ]
+ },
+ {
+  "name": "batch_visibility_mixed_same_and_deleted_handles",
+  "service": "sqs",
+  "steps": [
+   {
+    "op": "CreateQueue",
+    "ok": true,
+    "status": 200,
+    "response": {
+     "QueueUrl": "<endpoint>/<account>/${q1}"
+    }
+   },
+   {
+    "op": "SendMessage",
+    "ok": true,
+    "status": 200,
+    "response": {
+     "MD5OfMessageBody": "ae7be26cdaa742ca148068d5ac90eaca",
+     "MessageId": "<MessageId#1>"
+    }
+   },
+   {
+    "op": "ReceiveMessage",
+    "ok": true,
+    "status": 200,
+    "response": {
+     "Messages": [
+      {
+       "MessageId": "<MessageId#1>",
+       "ReceiptHandle": "<ReceiptHandle#2>",
+       "MD5OfBody": "ae7be26cdaa742ca148068d5ac90eaca",
+       "Body": "m1"
+      }
+     ]
+    }
+   },
+   {
+    "op": "SendMessage",
+    "ok": true,
+    "status": 200,
+    "response": {
+     "MD5OfMessageBody": "aaf2f89992379705dac844c0a2a1d45f",
+     "MessageId": "<MessageId#3>"
+    }
+   },
+   {
+    "op": "ReceiveMessage",
+    "ok": true,
+    "status": 200,
+    "response": {
+     "Messages": [
+      {
+       "MessageId": "<MessageId#3>",
+       "ReceiptHandle": "<ReceiptHandle#4>",
+       "MD5OfBody": "aaf2f89992379705dac844c0a2a1d45f",
+       "Body": "m2"
+      }
+     ]
+    }
+   },
+   {
+    "op": "SendMessage",
+    "ok": true,
+    "status": 200,
+    "response": {
+     "MD5OfMessageBody": "9678f7a7939f457fa0d9353761e189c7",
+     "MessageId": "<MessageId#5>"
+    }
+   },
+   {
+    "op": "ReceiveMessage",
+    "ok": true,
+    "status": 200,
+    "response": {
+     "Messages": [
+      {
+       "MessageId": "<MessageId#5>",
+       "ReceiptHandle": "<ReceiptHandle#6>",
+       "MD5OfBody": "9678f7a7939f457fa0d9353761e189c7",
+       "Body": "m3"
+      }
+     ]
+    }
+   },
+   {
+    "op": "ChangeMessageVisibilityBatch",
+    "ok": true,
+    "status": 200,
+    "response": {
+     "Successful": [
+      {
+       "Id": "ok"
+      }
+     ],
+     "Failed": [
+      {
+       "Id": "bad",
+       "SenderFault": true,
+       "Code": "ReceiptHandleIsInvalid",
+       "Message": "The input receipt handle is invalid."
+      }
+     ]
+    }
+   },
+   {
+    "op": "ChangeMessageVisibilityBatch",
+    "ok": true,
+    "status": 200,
+    "response": {
+     "Successful": [
+      {
+       "Id": "s1"
+      },
+      {
+       "Id": "s2"
+      }
+     ]
+    }
+   },
+   {
+    "op": "DeleteMessage",
+    "ok": true,
+    "status": 200,
+    "response": {}
+   },
+   {
+    "op": "ChangeMessageVisibilityBatch",
+    "ok": true,
+    "status": 200,
+    "response": {
+     "Successful": [
+      {
+       "Id": "ok2"
+      }
+     ],
+     "Failed": [
+      {
+       "Id": "deleted_h",
+       "SenderFault": true,
+       "Code": "ReceiptHandleIsInvalid",
+       "Message": "Message does not exist or is not available for visibility timeout change"
+      }
+     ]
+    }
+   }
+  ]
+ },
+ {
+  "name": "missing_queue_get_queue_url_standard_and_fifo",
+  "service": "sqs",
+  "steps": [
+   {
+    "op": "CreateQueue",
+    "ok": true,
+    "status": 200,
+    "response": {
+     "QueueUrl": "<endpoint>/<account>/${q1}"
+    }
+   },
+   {
+    "op": "GetQueueUrl",
+    "ok": false,
+    "status": 400,
+    "error": {
+     "Code": "AWS.SimpleQueueService.NonExistentQueue",
+     "Message": "The specified queue does not exist."
+    }
+   },
+   {
+    "op": "GetQueueUrl",
+    "ok": false,
+    "status": 400,
+    "error": {
+     "Code": "AWS.SimpleQueueService.NonExistentQueue",
+     "Message": "The specified queue does not exist."
+    }
+   },
+   {
+    "op": "GetQueueUrl",
+    "ok": true,
+    "status": 200,
+    "response": {
+     "QueueUrl": "<endpoint>/<account>/${q1}"
+    }
+   }
+  ]
+ }
+]

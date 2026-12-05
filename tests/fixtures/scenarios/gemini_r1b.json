@@ -1,0 +1,3620 @@
+[
+ {
+  "name": "fifo_create_name_without_suffix",
+  "service": "sqs",
+  "resources": {
+   "q1": "queue"
+  },
+  "expect": "CreateQueue with FifoQueue true on a name lacking .fifo fails and must not leave a queue behind.",
+  "steps": [
+   {
+    "op": "CreateQueue",
+    "params": {
+     "QueueName": "${q1}",
+     "Attributes": {
+      "FifoQueue": "true"
+     }
+    }
+   },
+   {
+    "op": "GetQueueUrl",
+    "params": {
+     "QueueName": "${q1}"
+    }
+   }
+  ]
+ },
+ {
+  "name": "fifo_create_false_or_omitted_on_fifo_name",
+  "service": "sqs",
+  "resources": {
+   "q1": "fifo",
+   "q2": "fifo"
+  },
+  "expect": "A .fifo queue name with FifoQueue false or omitted must fail rather than create a standard queue.",
+  "steps": [
+   {
+    "op": "CreateQueue",
+    "params": {
+     "QueueName": "${q1}",
+     "Attributes": {
+      "FifoQueue": "false"
+     }
+    }
+   },
+   {
+    "op": "CreateQueue",
+    "params": {
+     "QueueName": "${q2}"
+    }
+   },
+   {
+    "op": "GetQueueUrl",
+    "params": {
+     "QueueName": "${q1}"
+    }
+   },
+   {
+    "op": "GetQueueUrl",
+    "params": {
+     "QueueName": "${q2}"
+    }
+   }
+  ]
+ },
+ {
+  "name": "fifo_create_content_based_dedup_and_standard_reject",
+  "service": "sqs",
+  "resources": {
+   "q1": "queue",
+   "q2": "fifo"
+  },
+  "expect": "ContentBasedDeduplication is rejected on standard queues in CreateQueue and SetQueueAttributes, but toggleable on FIFO queues.",
+  "steps": [
+   {
+    "op": "CreateQueue",
+    "params": {
+     "QueueName": "${q1}",
+     "Attributes": {
+      "ContentBasedDeduplication": "true"
+     }
+    }
+   },
+   {
+    "op": "CreateQueue",
+    "params": {
+     "QueueName": "${q1}"
+    }
+   },
+   {
+    "op": "SetQueueAttributes",
+    "params": {
+     "QueueUrl": "${1.QueueUrl}",
+     "Attributes": {
+      "ContentBasedDeduplication": "true"
+     }
+    }
+   },
+   {
+    "op": "CreateQueue",
+    "params": {
+     "QueueName": "${q2}",
+     "Attributes": {
+      "FifoQueue": "true",
+      "ContentBasedDeduplication": "true"
+     }
+    }
+   },
+   {
+    "op": "GetQueueAttributes",
+    "params": {
+     "QueueUrl": "${3.QueueUrl}",
+     "AttributeNames": [
+      "FifoQueue",
+      "ContentBasedDeduplication"
+     ]
+    }
+   },
+   {
+    "op": "SetQueueAttributes",
+    "params": {
+     "QueueUrl": "${3.QueueUrl}",
+     "Attributes": {
+      "ContentBasedDeduplication": "false"
+     }
+    }
+   },
+   {
+    "op": "GetQueueAttributes",
+    "params": {
+     "QueueUrl": "${3.QueueUrl}",
+     "AttributeNames": [
+      "ContentBasedDeduplication"
+     ]
+    }
+   }
+  ]
+ },
+ {
+  "name": "fifo_create_dedup_scope_and_throughput_combos",
+  "service": "sqs",
+  "resources": {
+   "q1": "fifo",
+   "q2": "fifo",
+   "q3": "fifo"
+  },
+  "expect": "perMessageGroupId requires messageGroup scope, while messageGroup with perQueue is valid; emulators often reject valid asymmetric pairs or accept invalid ones.",
+  "steps": [
+   {
+    "op": "CreateQueue",
+    "params": {
+     "QueueName": "${q1}",
+     "Attributes": {
+      "FifoQueue": "true",
+      "DeduplicationScope": "queue",
+      "FifoThroughputLimit": "perMessageGroupId"
+     }
+    }
+   },
+   {
+    "op": "CreateQueue",
+    "params": {
+     "QueueName": "${q1}",
+     "Attributes": {
+      "FifoQueue": "true",
+      "DeduplicationScope": "invalidScope"
+     }
+    }
+   },
+   {
+    "op": "CreateQueue",
+    "params": {
+     "QueueName": "${q2}",
+     "Attributes": {
+      "FifoQueue": "true",
+      "DeduplicationScope": "messageGroup",
+      "FifoThroughputLimit": "perQueue"
+     }
+    }
+   },
+   {
+    "op": "GetQueueAttributes",
+    "params": {
+     "QueueUrl": "${2.QueueUrl}",
+     "AttributeNames": [
+      "DeduplicationScope",
+      "FifoThroughputLimit"
+     ]
+    }
+   },
+   {
+    "op": "CreateQueue",
+    "params": {
+     "QueueName": "${q3}",
+     "Attributes": {
+      "FifoQueue": "true",
+      "DeduplicationScope": "messageGroup",
+      "FifoThroughputLimit": "perMessageGroupId"
+     }
+    }
+   },
+   {
+    "op": "GetQueueAttributes",
+    "params": {
+     "QueueUrl": "${4.QueueUrl}",
+     "AttributeNames": [
+      "DeduplicationScope",
+      "FifoThroughputLimit"
+     ]
+    }
+   }
+  ]
+ },
+ {
+  "name": "fifo_set_attributes_dedup_scope_and_throughput",
+  "service": "sqs",
+  "resources": {
+   "q1": "fifo"
+  },
+  "expect": "SetQueueAttributes must enforce DeduplicationScope and FifoThroughputLimit coupling against existing attributes when only one is updated.",
+  "steps": [
+   {
+    "op": "CreateQueue",
+    "params": {
+     "QueueName": "${q1}",
+     "Attributes": {
+      "FifoQueue": "true"
+     }
+    }
+   },
+   {
+    "op": "GetQueueAttributes",
+    "params": {
+     "QueueUrl": "${0.QueueUrl}",
+     "AttributeNames": [
+      "DeduplicationScope",
+      "FifoThroughputLimit"
+     ]
+    }
+   },
+   {
+    "op": "SetQueueAttributes",
+    "params": {
+     "QueueUrl": "${0.QueueUrl}",
+     "Attributes": {
+      "FifoThroughputLimit": "perMessageGroupId"
+     }
+    }
+   },
+   {
+    "op": "SetQueueAttributes",
+    "params": {
+     "QueueUrl": "${0.QueueUrl}",
+     "Attributes": {
+      "DeduplicationScope": "messageGroup",
+      "FifoThroughputLimit": "perMessageGroupId"
+     }
+    }
+   },
+   {
+    "op": "GetQueueAttributes",
+    "params": {
+     "QueueUrl": "${0.QueueUrl}",
+     "AttributeNames": [
+      "DeduplicationScope",
+      "FifoThroughputLimit"
+     ]
+    }
+   },
+   {
+    "op": "SetQueueAttributes",
+    "params": {
+     "QueueUrl": "${0.QueueUrl}",
+     "Attributes": {
+      "DeduplicationScope": "queue"
+     }
+    }
+   },
+   {
+    "op": "SetQueueAttributes",
+    "params": {
+     "QueueUrl": "${0.QueueUrl}",
+     "Attributes": {
+      "DeduplicationScope": "queue",
+      "FifoThroughputLimit": "perQueue"
+     }
+    }
+   },
+   {
+    "op": "GetQueueAttributes",
+    "params": {
+     "QueueUrl": "${0.QueueUrl}",
+     "AttributeNames": [
+      "DeduplicationScope",
+      "FifoThroughputLimit"
+     ]
+    }
+   }
+  ]
+ },
+ {
+  "name": "fifo_create_and_set_delay_seconds",
+  "service": "sqs",
+  "resources": {
+   "q1": "fifo"
+  },
+  "expect": "Queue-level DelaySeconds works on FIFO queues (unlike per-message DelaySeconds > 0) and hides sent messages until elapsed.",
+  "steps": [
+   {
+    "op": "CreateQueue",
+    "params": {
+     "QueueName": "${q1}",
+     "Attributes": {
+      "FifoQueue": "true",
+      "DelaySeconds": "3"
+     }
+    }
+   },
+   {
+    "op": "GetQueueAttributes",
+    "params": {
+     "QueueUrl": "${0.QueueUrl}",
+     "AttributeNames": [
+      "DelaySeconds"
+     ]
+    }
+   },
+   {
+    "op": "SendMessage",
+    "params": {
+     "QueueUrl": "${0.QueueUrl}",
+     "MessageBody": "delayed-fifo",
+     "MessageGroupId": "g1",
+     "MessageDeduplicationId": "d1"
+    }
+   },
+   {
+    "op": "ReceiveMessage",
+    "params": {
+     "QueueUrl": "${0.QueueUrl}",
+     "WaitTimeSeconds": 1
+    }
+   },
+   {
+    "sleep": 4
+   },
+   {
+    "op": "ReceiveMessage",
+    "params": {
+     "QueueUrl": "${0.QueueUrl}",
+     "WaitTimeSeconds": 3
+    }
+   },
+   {
+    "op": "SetQueueAttributes",
+    "params": {
+     "QueueUrl": "${0.QueueUrl}",
+     "Attributes": {
+      "DelaySeconds": "0"
+     }
+    }
+   },
+   {
+    "op": "GetQueueAttributes",
+    "params": {
+     "QueueUrl": "${0.QueueUrl}",
+     "AttributeNames": [
+      "DelaySeconds"
+     ]
+    }
+   }
+  ]
+ },
+ {
+  "name": "fifo_send_missing_and_empty_group_id",
+  "service": "sqs",
+  "resources": {
+   "q1": "fifo"
+  },
+  "expect": "FIFO SendMessage rejects both omitted and empty-string MessageGroupId even when ContentBasedDeduplication is enabled.",
+  "steps": [
+   {
+    "op": "CreateQueue",
+    "params": {
+     "QueueName": "${q1}",
+     "Attributes": {
+      "FifoQueue": "true",
+      "ContentBasedDeduplication": "true"
+     }
+    }
+   },
+   {
+    "op": "SendMessage",
+    "params": {
+     "QueueUrl": "${0.QueueUrl}",
+     "MessageBody": "no-group"
+    }
+   },
+   {
+    "op": "SendMessage",
+    "params": {
+     "QueueUrl": "${0.QueueUrl}",
+     "MessageBody": "empty-group",
+     "MessageGroupId": ""
+    }
+   },
+   {
+    "op": "ReceiveMessage",
+    "params": {
+     "QueueUrl": "${0.QueueUrl}",
+     "WaitTimeSeconds": 1
+    }
+   }
+  ]
+ },
+ {
+  "name": "fifo_send_missing_dedup_id_toggle_cbd",
+  "service": "sqs",
+  "resources": {
+   "q1": "fifo"
+  },
+  "expect": "Missing or empty MessageDeduplicationId fails when ContentBasedDeduplication is false, then succeeds once enabled via SetQueueAttributes.",
+  "steps": [
+   {
+    "op": "CreateQueue",
+    "params": {
+     "QueueName": "${q1}",
+     "Attributes": {
+      "FifoQueue": "true"
+     }
+    }
+   },
+   {
+    "op": "SendMessage",
+    "params": {
+     "QueueUrl": "${0.QueueUrl}",
+     "MessageBody": "needs-dedup",
+     "MessageGroupId": "g1"
+    }
+   },
+   {
+    "op": "SendMessage",
+    "params": {
+     "QueueUrl": "${0.QueueUrl}",
+     "MessageBody": "empty-dedup",
+     "MessageGroupId": "g1",
+     "MessageDeduplicationId": ""
+    }
+   },
+   {
+    "op": "SetQueueAttributes",
+    "params": {
+     "QueueUrl": "${0.QueueUrl}",
+     "Attributes": {
+      "ContentBasedDeduplication": "true"
+     }
+    }
+   },
+   {
+    "op": "SendMessage",
+    "params": {
+     "QueueUrl": "${0.QueueUrl}",
+     "MessageBody": "now-ok",
+     "MessageGroupId": "g1"
+    }
+   },
+   {
+    "op": "ReceiveMessage",
+    "params": {
+     "QueueUrl": "${0.QueueUrl}",
+     "WaitTimeSeconds": 3,
+     "MessageSystemAttributeNames": [
+      "MessageDeduplicationId"
+     ]
+    }
+   }
+  ]
+ },
+ {
+  "name": "fifo_send_same_dedup_id_queue_scope",
+  "service": "sqs",
+  "resources": {
+   "q1": "fifo"
+  },
+  "expect": "Under default queue DeduplicationScope, reusing MessageDeduplicationId suppresses both a different body and a different MessageGroupId while returning original MessageId and SequenceNumber.",
+  "steps": [
+   {
+    "op": "CreateQueue",
+    "params": {
+     "QueueName": "${q1}",
+     "Attributes": {
+      "FifoQueue": "true"
+     }
+    }
+   },
+   {
+    "op": "SendMessage",
+    "params": {
+     "QueueUrl": "${0.QueueUrl}",
+     "MessageBody": "first",
+     "MessageGroupId": "g1",
+     "MessageDeduplicationId": "dup-1"
+    }
+   },
+   {
+    "op": "SendMessage",
+    "params": {
+     "QueueUrl": "${0.QueueUrl}",
+     "MessageBody": "different-body",
+     "MessageGroupId": "g1",
+     "MessageDeduplicationId": "dup-1"
+    }
+   },
+   {
+    "op": "SendMessage",
+    "params": {
+     "QueueUrl": "${0.QueueUrl}",
+     "MessageBody": "other-group-body",
+     "MessageGroupId": "g2",
+     "MessageDeduplicationId": "dup-1"
+    }
+   },
+   {
+    "op": "ReceiveMessage",
+    "params": {
+     "QueueUrl": "${0.QueueUrl}",
+     "MaxNumberOfMessages": 10,
+     "WaitTimeSeconds": 3
+    }
+   },
+   {
+    "op": "DeleteMessage",
+    "params": {
+     "QueueUrl": "${0.QueueUrl}",
+     "ReceiptHandle": "${4.Messages.0.ReceiptHandle}"
+    }
+   },
+   {
+    "op": "ReceiveMessage",
+    "params": {
+     "QueueUrl": "${0.QueueUrl}",
+     "WaitTimeSeconds": 1
+    }
+   }
+  ]
+ },
+ {
+  "name": "fifo_send_same_dedup_id_message_group_scope",
+  "service": "sqs",
+  "resources": {
+   "q1": "fifo"
+  },
+  "expect": "With DeduplicationScope messageGroup, the same MessageDeduplicationId is accepted independently in different groups but deduplicated within the same group.",
+  "steps": [
+   {
+    "op": "CreateQueue",
+    "params": {
+     "QueueName": "${q1}",
+     "Attributes": {
+      "FifoQueue": "true",
+      "DeduplicationScope": "messageGroup",
+      "FifoThroughputLimit": "perMessageGroupId"
+     }
+    }
+   },
+   {
+    "op": "SendMessage",
+    "params": {
+     "QueueUrl": "${0.QueueUrl}",
+     "MessageBody": "g1-orig",
+     "MessageGroupId": "g1",
+     "MessageDeduplicationId": "shared-id"
+    }
+   },
+   {
+    "op": "SendMessage",
+    "params": {
+     "QueueUrl": "${0.QueueUrl}",
+     "MessageBody": "g2-orig",
+     "MessageGroupId": "g2",
+     "MessageDeduplicationId": "shared-id"
+    }
+   },
+   {
+    "op": "SendMessage",
+    "params": {
+     "QueueUrl": "${0.QueueUrl}",
+     "MessageBody": "g1-dup",
+     "MessageGroupId": "g1",
+     "MessageDeduplicationId": "shared-id"
+    }
+   },
+   {
+    "op": "ReceiveMessage",
+    "params": {
+     "QueueUrl": "${0.QueueUrl}",
+     "MaxNumberOfMessages": 10,
+     "WaitTimeSeconds": 3,
+     "MessageSystemAttributeNames": [
+      "MessageGroupId",
+      "MessageDeduplicationId"
+     ]
+    }
+   },
+   {
+    "op": "ReceiveMessage",
+    "params": {
+     "QueueUrl": "${0.QueueUrl}",
+     "WaitTimeSeconds": 1
+    }
+   }
+  ]
+ },
+ {
+  "name": "fifo_send_cbd_same_body_diff_attributes",
+  "service": "sqs",
+  "resources": {
+   "q1": "fifo"
+  },
+  "expect": "ContentBasedDeduplication hashes only MessageBody and ignores MessageAttributes, so equal bodies with different attributes are deduplicated.",
+  "steps": [
+   {
+    "op": "CreateQueue",
+    "params": {
+     "QueueName": "${q1}",
+     "Attributes": {
+      "FifoQueue": "true",
+      "ContentBasedDeduplication": "true"
+     }
+    }
+   },
+   {
+    "op": "SendMessage",
+    "params": {
+     "QueueUrl": "${0.QueueUrl}",
+     "MessageBody": "identical-body",
+     "MessageGroupId": "g1",
+     "MessageAttributes": {
+      "tag": {
+       "DataType": "String",
+       "StringValue": "v1"
+      }
+     }
+    }
+   },
+   {
+    "op": "SendMessage",
+    "params": {
+     "QueueUrl": "${0.QueueUrl}",
+     "MessageBody": "identical-body",
+     "MessageGroupId": "g1",
+     "MessageAttributes": {
+      "tag": {
+       "DataType": "String",
+       "StringValue": "v2"
+      },
+      "raw": {
+       "DataType": "Binary",
+       "BinaryValue": "xyz"
+      }
+     }
+    }
+   },
+   {
+    "op": "ReceiveMessage",
+    "params": {
+     "QueueUrl": "${0.QueueUrl}",
+     "MaxNumberOfMessages": 10,
+     "WaitTimeSeconds": 3,
+     "MessageAttributeNames": [
+      "All"
+     ]
+    }
+   },
+   {
+    "op": "DeleteMessage",
+    "params": {
+     "QueueUrl": "${0.QueueUrl}",
+     "ReceiptHandle": "${3.Messages.0.ReceiptHandle}"
+    }
+   },
+   {
+    "op": "ReceiveMessage",
+    "params": {
+     "QueueUrl": "${0.QueueUrl}",
+     "WaitTimeSeconds": 1
+    }
+   }
+  ]
+ },
+ {
+  "name": "fifo_send_explicit_dedup_overrides_cbd",
+  "service": "sqs",
+  "resources": {
+   "q1": "fifo"
+  },
+  "expect": "An explicit MessageDeduplicationId overrides ContentBasedDeduplication: same body with explicit id delivers a second message, while a different body with that same explicit id is deduplicated.",
+  "steps": [
+   {
+    "op": "CreateQueue",
+    "params": {
+     "QueueName": "${q1}",
+     "Attributes": {
+      "FifoQueue": "true",
+      "ContentBasedDeduplication": "true"
+     }
+    }
+   },
+   {
+    "op": "SendMessage",
+    "params": {
+     "QueueUrl": "${0.QueueUrl}",
+     "MessageBody": "same-payload",
+     "MessageGroupId": "g1"
+    }
+   },
+   {
+    "op": "SendMessage",
+    "params": {
+     "QueueUrl": "${0.QueueUrl}",
+     "MessageBody": "same-payload",
+     "MessageGroupId": "g1",
+     "MessageDeduplicationId": "explicit-1"
+    }
+   },
+   {
+    "op": "SendMessage",
+    "params": {
+     "QueueUrl": "${0.QueueUrl}",
+     "MessageBody": "different-payload",
+     "MessageGroupId": "g1",
+     "MessageDeduplicationId": "explicit-1"
+    }
+   },
+   {
+    "op": "ReceiveMessage",
+    "params": {
+     "QueueUrl": "${0.QueueUrl}",
+     "MaxNumberOfMessages": 10,
+     "WaitTimeSeconds": 3,
+     "MessageSystemAttributeNames": [
+      "MessageDeduplicationId"
+     ]
+    }
+   },
+   {
+    "op": "ReceiveMessage",
+    "params": {
+     "QueueUrl": "${0.QueueUrl}",
+     "WaitTimeSeconds": 1
+    }
+   }
+  ]
+ },
+ {
+  "name": "fifo_send_invalid_chars_and_length_bounds",
+  "service": "sqs",
+  "resources": {
+   "q1": "fifo"
+  },
+  "expect": "MessageGroupId and MessageDeduplicationId reject whitespace, non-ASCII, and 129 chars, but accept 128 chars and printable ASCII punctuation.",
+  "steps": [
+   {
+    "op": "CreateQueue",
+    "params": {
+     "QueueName": "${q1}",
+     "Attributes": {
+      "FifoQueue": "true"
+     }
+    }
+   },
+   {
+    "op": "SendMessage",
+    "params": {
+     "QueueUrl": "${0.QueueUrl}",
+     "MessageBody": "bad1",
+     "MessageGroupId": "bad group",
+     "MessageDeduplicationId": "d1"
+    }
+   },
+   {
+    "op": "SendMessage",
+    "params": {
+     "QueueUrl": "${0.QueueUrl}",
+     "MessageBody": "bad2",
+     "MessageGroupId": "g1",
+     "MessageDeduplicationId": "bad dedup"
+    }
+   },
+   {
+    "op": "SendMessage",
+    "params": {
+     "QueueUrl": "${0.QueueUrl}",
+     "MessageBody": "bad3",
+     "MessageGroupId": "grpé",
+     "MessageDeduplicationId": "d3"
+    }
+   },
+   {
+    "op": "SendMessage",
+    "params": {
+     "QueueUrl": "${0.QueueUrl}",
+     "MessageBody": "bad4",
+     "MessageGroupId": "0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij123456789",
+     "MessageDeduplicationId": "d4"
+    }
+   },
+   {
+    "op": "SendMessage",
+    "params": {
+     "QueueUrl": "${0.QueueUrl}",
+     "MessageBody": "bad5",
+     "MessageGroupId": "g1",
+     "MessageDeduplicationId": "0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij123456789"
+    }
+   },
+   {
+    "op": "SendMessage",
+    "params": {
+     "QueueUrl": "${0.QueueUrl}",
+     "MessageBody": "ok128",
+     "MessageGroupId": "0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij12345678",
+     "MessageDeduplicationId": "0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij0123456789abcdefghij12345678"
+    }
+   },
+   {
+    "op": "SendMessage",
+    "params": {
+     "QueueUrl": "${0.QueueUrl}",
+     "MessageBody": "okpunct",
+     "MessageGroupId": "!#$%&()*+,-./:;=?@[]^_{|}~",
+     "MessageDeduplicationId": "!#$%&()*+,-./:;=?@[]^_{|}~"
+    }
+   },
+   {
+    "op": "ReceiveMessage",
+    "params": {
+     "QueueUrl": "${0.QueueUrl}",
+     "MaxNumberOfMessages": 10,
+     "WaitTimeSeconds": 3,
+     "MessageSystemAttributeNames": [
+      "MessageGroupId",
+      "MessageDeduplicationId"
+     ]
+    }
+   }
+  ]
+ },
+ {
+  "name": "fifo_send_per_message_delay_seconds",
+  "service": "sqs",
+  "resources": {
+   "q1": "fifo"
+  },
+  "expect": "On FIFO queues per-message DelaySeconds > 0 or < 0 fails, while DelaySeconds 0 succeeds (a classic emulator bug).",
+  "steps": [
+   {
+    "op": "CreateQueue",
+    "params": {
+     "QueueName": "${q1}",
+     "Attributes": {
+      "FifoQueue": "true"
+     }
+    }
+   },
+   {
+    "op": "SendMessage",
+    "params": {
+     "QueueUrl": "${0.QueueUrl}",
+     "MessageBody": "bad-delay",
+     "MessageGroupId": "g1",
+     "MessageDeduplicationId": "d1",
+     "DelaySeconds": 5
+    }
+   },
+   {
+    "op": "SendMessage",
+    "params": {
+     "QueueUrl": "${0.QueueUrl}",
+     "MessageBody": "neg-delay",
+     "MessageGroupId": "g1",
+     "MessageDeduplicationId": "d2",
+     "DelaySeconds": -1
+    }
+   },
+   {
+    "op": "SendMessage",
+    "params": {
+     "QueueUrl": "${0.QueueUrl}",
+     "MessageBody": "zero-delay",
+     "MessageGroupId": "g1",
+     "MessageDeduplicationId": "d3",
+     "DelaySeconds": 0
+    }
+   },
+   {
+    "op": "ReceiveMessage",
+    "params": {
+     "QueueUrl": "${0.QueueUrl}",
+     "WaitTimeSeconds": 3
+    }
+   }
+  ]
+ },
+ {
+  "name": "fifo_send_duplicate_returns_id_seq_after_delete",
+  "service": "sqs",
+  "resources": {
+   "q1": "fifo"
+  },
+  "expect": "Deduplication persists after the original message is deleted, returning the original MessageId and SequenceNumber without enqueueing a copy.",
+  "steps": [
+   {
+    "op": "CreateQueue",
+    "params": {
+     "QueueName": "${q1}",
+     "Attributes": {
+      "FifoQueue": "true"
+     }
+    }
+   },
+   {
+    "op": "SendMessage",
+    "params": {
+     "QueueUrl": "${0.QueueUrl}",
+     "MessageBody": "orig",
+     "MessageGroupId": "g1",
+     "MessageDeduplicationId": "keep-tracking"
+    }
+   },
+   {
+    "op": "ReceiveMessage",
+    "params": {
+     "QueueUrl": "${0.QueueUrl}",
+     "WaitTimeSeconds": 3
+    }
+   },
+   {
+    "op": "DeleteMessage",
+    "params": {
+     "QueueUrl": "${0.QueueUrl}",
+     "ReceiptHandle": "${2.Messages.0.ReceiptHandle}"
+    }
+   },
+   {
+    "op": "SendMessage",
+    "params": {
+     "QueueUrl": "${0.QueueUrl}",
+     "MessageBody": "after-delete-dup",
+     "MessageGroupId": "g1",
+     "MessageDeduplicationId": "keep-tracking"
+    }
+   },
+   {
+    "op": "ReceiveMessage",
+    "params": {
+     "QueueUrl": "${0.QueueUrl}",
+     "WaitTimeSeconds": 1
+    }
+   }
+  ]
+ },
+ {
+  "name": "fifo_recv_order_blocking_and_delete_unblocks",
+  "service": "sqs",
+  "resources": {
+   "q1": "fifo"
+  },
+  "expect": "Messages in one group arrive in strict send order, an in-flight message blocks later ones in that group, and deleting it immediately unblocks the next.",
+  "steps": [
+   {
+    "op": "CreateQueue",
+    "params": {
+     "QueueName": "${q1}",
+     "Attributes": {
+      "FifoQueue": "true"
+     }
+    }
+   },
+   {
+    "op": "SendMessage",
+    "params": {
+     "QueueUrl": "${0.QueueUrl}",
+     "MessageBody": "m1",
+     "MessageGroupId": "g1",
+     "MessageDeduplicationId": "d1"
+    }
+   },
+   {
+    "op": "SendMessage",
+    "params": {
+     "QueueUrl": "${0.QueueUrl}",
+     "MessageBody": "m2",
+     "MessageGroupId": "g1",
+     "MessageDeduplicationId": "d2"
+    }
+   },
+   {
+    "op": "SendMessage",
+    "params": {
+     "QueueUrl": "${0.QueueUrl}",
+     "MessageBody": "m3",
+     "MessageGroupId": "g1",
+     "MessageDeduplicationId": "d3"
+    }
+   },
+   {
+    "op": "ReceiveMessage",
+    "params": {
+     "QueueUrl": "${0.QueueUrl}",
+     "MaxNumberOfMessages": 1,
+     "VisibilityTimeout": 30,
+     "WaitTimeSeconds": 3
+    }
+   },
+   {
+    "op": "ReceiveMessage",
+    "params": {
+     "QueueUrl": "${0.QueueUrl}",
+     "MaxNumberOfMessages": 1,
+     "WaitTimeSeconds": 1
+    }
+   },
+   {
+    "op": "DeleteMessage",
+    "params": {
+     "QueueUrl": "${0.QueueUrl}",
+     "ReceiptHandle": "${4.Messages.0.ReceiptHandle}"
+    }
+   },
+   {
+    "op": "ReceiveMessage",
+    "params": {
+     "QueueUrl": "${0.QueueUrl}",
+     "MaxNumberOfMessages": 1,
+     "VisibilityTimeout": 30,
+     "WaitTimeSeconds": 3
+    }
+   },
+   {
+    "op": "DeleteMessage",
+    "params": {
+     "QueueUrl": "${0.QueueUrl}",
+     "ReceiptHandle": "${7.Messages.0.ReceiptHandle}"
+    }
+   },
+   {
+    "op": "ReceiveMessage",
+    "params": {
+     "QueueUrl": "${0.QueueUrl}",
+     "MaxNumberOfMessages": 1,
+     "VisibilityTimeout": 30,
+     "WaitTimeSeconds": 3
+    }
+   },
+   {
+    "op": "DeleteMessage",
+    "params": {
+     "QueueUrl": "${0.QueueUrl}",
+     "ReceiptHandle": "${9.Messages.0.ReceiptHandle}"
+    }
+   },
+   {
+    "op": "ReceiveMessage",
+    "params": {
+     "QueueUrl": "${0.QueueUrl}",
+     "WaitTimeSeconds": 1
+    }
+   }
+  ]
+ },
+ {
+  "name": "fifo_recv_multiple_groups_parallel_blocking",
+  "service": "sqs",
+  "resources": {
+   "q1": "fifo"
+  },
+  "expect": "While group g1 has a message in flight, ReceiveMessage skips g1 and delivers g2-1; once both groups are in flight nothing is returned until a group is deleted.",
+  "steps": [
+   {
+    "op": "CreateQueue",
+    "params": {
+     "QueueName": "${q1}",
+     "Attributes": {
+      "FifoQueue": "true"
+     }
+    }
+   },
+   {
+    "op": "SendMessage",
+    "params": {
+     "QueueUrl": "${0.QueueUrl}",
+     "MessageBody": "g1-1",
+     "MessageGroupId": "g1",
+     "MessageDeduplicationId": "d1"
+    }
+   },
+   {
+    "op": "SendMessage",
+    "params": {
+     "QueueUrl": "${0.QueueUrl}",
+     "MessageBody": "g1-2",
+     "MessageGroupId": "g1",
+     "MessageDeduplicationId": "d2"
+    }
+   },
+   {
+    "op": "SendMessage",
+    "params": {
+     "QueueUrl": "${0.QueueUrl}",
+     "MessageBody": "g2-1",
+     "MessageGroupId": "g2",
+     "MessageDeduplicationId": "d3"
+    }
+   },
+   {
+    "op": "SendMessage",
+    "params": {
+     "QueueUrl": "${0.QueueUrl}",
+     "MessageBody": "g2-2",
+     "MessageGroupId": "g2",
+     "MessageDeduplicationId": "d4"
+    }
+   },
+   {
+    "op": "ReceiveMessage",
+    "params": {
+     "QueueUrl": "${0.QueueUrl}",
+     "MaxNumberOfMessages": 1,
+     "VisibilityTimeout": 30,
+     "WaitTimeSeconds": 3,
+     "MessageSystemAttributeNames": [
+      "MessageGroupId"
+     ]
+    }
+   },
+   {
+    "op": "ReceiveMessage",
+    "params": {
+     "QueueUrl": "${0.QueueUrl}",
+     "MaxNumberOfMessages": 1,
+     "VisibilityTimeout": 30,
+     "WaitTimeSeconds": 3,
+     "MessageSystemAttributeNames": [
+      "MessageGroupId"
+     ]
+    }
+   },
+   {
+    "op": "ReceiveMessage",
+    "params": {
+     "QueueUrl": "${0.QueueUrl}",
+     "MaxNumberOfMessages": 1,
+     "WaitTimeSeconds": 1
+    }
+   },
+   {
+    "op": "DeleteMessage",
+    "params": {
+     "QueueUrl": "${0.QueueUrl}",
+     "ReceiptHandle": "${5.Messages.0.ReceiptHandle}"
+    }
+   },
+   {
+    "op": "ReceiveMessage",
+    "params": {
+     "QueueUrl": "${0.QueueUrl}",
+     "MaxNumberOfMessages": 1,
+     "VisibilityTimeout": 30,
+     "WaitTimeSeconds": 3,
+     "MessageSystemAttributeNames": [
+      "MessageGroupId"
+     ]
+    }
+   },
+   {
+    "op": "DeleteMessage",
+    "params": {
+     "QueueUrl": "${0.QueueUrl}",
+     "ReceiptHandle": "${6.Messages.0.ReceiptHandle}"
+    }
+   },
+   {
+    "op": "ReceiveMessage",
+    "params": {
+     "QueueUrl": "${0.QueueUrl}",
+     "MaxNumberOfMessages": 1,
+     "VisibilityTimeout": 30,
+     "WaitTimeSeconds": 3,
+     "MessageSystemAttributeNames": [
+      "MessageGroupId"
+     ]
+    }
+   }
+  ]
+ },
+ {
+  "name": "fifo_recv_max_10_across_multiple_groups",
+  "service": "sqs",
+  "resources": {
+   "q1": "fifo"
+  },
+  "expect": "A single ReceiveMessage with MaxNumberOfMessages 10 can return multiple ordered messages from the same group plus messages from another group, blocking both groups afterward.",
+  "steps": [
+   {
+    "op": "CreateQueue",
+    "params": {
+     "QueueName": "${q1}",
+     "Attributes": {
+      "FifoQueue": "true"
+     }
+    }
+   },
+   {
+    "op": "SendMessageBatch",
+    "params": {
+     "QueueUrl": "${0.QueueUrl}",
+     "Entries": [
+      {
+       "Id": "e1",
+       "MessageBody": "g1-1",
+       "MessageGroupId": "g1",
+       "MessageDeduplicationId": "d1"
+      },
+      {
+       "Id": "e2",
+       "MessageBody": "g1-2",
+       "MessageGroupId": "g1",
+       "MessageDeduplicationId": "d2"
+      },
+      {
+       "Id": "e3",
+       "MessageBody": "g1-3",
+       "MessageGroupId": "g1",
+       "MessageDeduplicationId": "d3"
+      },
+      {
+       "Id": "e4",
+       "MessageBody": "g1-4",
+       "MessageGroupId": "g1",
+       "MessageDeduplicationId": "d4"
+      },
+      {
+       "Id": "e5",
+       "MessageBody": "g2-1",
+       "MessageGroupId": "g2",
+       "MessageDeduplicationId": "d5"
+      },
+      {
+       "Id": "e6",
+       "MessageBody": "g2-2",
+       "MessageGroupId": "g2",
+       "MessageDeduplicationId": "d6"
+      },
+      {
+       "Id": "e7",
+       "MessageBody": "g2-3",
+       "MessageGroupId": "g2",
+       "MessageDeduplicationId": "d7"
+      }
+     ]
+    }
+   },
+   {
+    "op": "ReceiveMessage",
+    "params": {
+     "QueueUrl": "${0.QueueUrl}",
+     "MaxNumberOfMessages": 10,
+     "VisibilityTimeout": 30,
+     "WaitTimeSeconds": 3,
+     "MessageSystemAttributeNames": [
+      "MessageGroupId",
+      "SequenceNumber"
+     ]
+    }
+   },
+   {
+    "op": "ReceiveMessage",
+    "params": {
+     "QueueUrl": "${0.QueueUrl}",
+     "MaxNumberOfMessages": 10,
+     "WaitTimeSeconds": 1
+    }
+   }
+  ]
+ },
+ {
+  "name": "fifo_recv_partial_delete_keeps_group_blocked",
+  "service": "sqs",
+  "resources": {
+   "q1": "fifo"
+  },
+  "expect": "After receiving two messages from g1 in one call, deleting only the first keeps g1 blocked until the second is also deleted.",
+  "steps": [
+   {
+    "op": "CreateQueue",
+    "params": {
+     "QueueName": "${q1}",
+     "Attributes": {
+      "FifoQueue": "true"
+     }
+    }
+   },
+   {
+    "op": "SendMessage",
+    "params": {
+     "QueueUrl": "${0.QueueUrl}",
+     "MessageBody": "m1",
+     "MessageGroupId": "g1",
+     "MessageDeduplicationId": "d1"
+    }
+   },
+   {
+    "op": "SendMessage",
+    "params": {
+     "QueueUrl": "${0.QueueUrl}",
+     "MessageBody": "m2",
+     "MessageGroupId": "g1",
+     "MessageDeduplicationId": "d2"
+    }
+   },
+   {
+    "op": "SendMessage",
+    "params": {
+     "QueueUrl": "${0.QueueUrl}",
+     "MessageBody": "m3",
+     "MessageGroupId": "g1",
+     "MessageDeduplicationId": "d3"
+    }
+   },
+   {
+    "op": "ReceiveMessage",
+    "params": {
+     "QueueUrl": "${0.QueueUrl}",
+     "MaxNumberOfMessages": 2,
+     "VisibilityTimeout": 30,
+     "WaitTimeSeconds": 3
+    }
+   },
+   {
+    "op": "DeleteMessage",
+    "params": {
+     "QueueUrl": "${0.QueueUrl}",
+     "ReceiptHandle": "${4.Messages.0.ReceiptHandle}"
+    }
+   },
+   {
+    "op": "ReceiveMessage",
+    "params": {
+     "QueueUrl": "${0.QueueUrl}",
+     "MaxNumberOfMessages": 1,
+     "WaitTimeSeconds": 1
+    }
+   },
+   {
+    "op": "DeleteMessage",
+    "params": {
+     "QueueUrl": "${0.QueueUrl}",
+     "ReceiptHandle": "${4.Messages.1.ReceiptHandle}"
+    }
+   },
+   {
+    "op": "ReceiveMessage",
+    "params": {
+     "QueueUrl": "${0.QueueUrl}",
+     "MaxNumberOfMessages": 1,
+     "WaitTimeSeconds": 3
+    }
+   }
+  ]
+ },
+ {
+  "name": "fifo_recv_visibility_expiry_redelivers_first",
+  "service": "sqs",
+  "resources": {
+   "q1": "fifo"
+  },
+  "expect": "When a FIFO message's visibility timeout expires, that same first message must be redelivered ahead of later queued messages in the group.",
+  "steps": [
+   {
+    "op": "CreateQueue",
+    "params": {
+     "QueueName": "${q1}",
+     "Attributes": {
+      "FifoQueue": "true"
+     }
+    }
+   },
+   {
+    "op": "SendMessage",
+    "params": {
+     "QueueUrl": "${0.QueueUrl}",
+     "MessageBody": "first",
+     "MessageGroupId": "g1",
+     "MessageDeduplicationId": "d1"
+    }
+   },
+   {
+    "op": "SendMessage",
+    "params": {
+     "QueueUrl": "${0.QueueUrl}",
+     "MessageBody": "second",
+     "MessageGroupId": "g1",
+     "MessageDeduplicationId": "d2"
+    }
+   },
+   {
+    "op": "ReceiveMessage",
+    "params": {
+     "QueueUrl": "${0.QueueUrl}",
+     "MaxNumberOfMessages": 1,
+     "VisibilityTimeout": 2,
+     "WaitTimeSeconds": 3,
+     "MessageSystemAttributeNames": [
+      "ApproximateReceiveCount"
+     ]
+    }
+   },
+   {
+    "op": "ReceiveMessage",
+    "params": {
+     "QueueUrl": "${0.QueueUrl}",
+     "MaxNumberOfMessages": 1,
+     "WaitTimeSeconds": 1
+    }
+   },
+   {
+    "sleep": 3
+   },
+   {
+    "op": "ReceiveMessage",
+    "params": {
+     "QueueUrl": "${0.QueueUrl}",
+     "MaxNumberOfMessages": 1,
+     "VisibilityTimeout": 30,
+     "WaitTimeSeconds": 3,
+     "MessageSystemAttributeNames": [
+      "ApproximateReceiveCount"
+     ]
+    }
+   }
+  ]
+ },
+ {
+  "name": "fifo_recv_change_visibility_zero_redelivers",
+  "service": "sqs",
+  "resources": {
+   "q1": "fifo"
+  },
+  "expect": "ChangeMessageVisibility to 0 on an in-flight FIFO message immediately makes that same message receivable again ahead of later messages in the group.",
+  "steps": [
+   {
+    "op": "CreateQueue",
+    "params": {
+     "QueueName": "${q1}",
+     "Attributes": {
+      "FifoQueue": "true"
+     }
+    }
+   },
+   {
+    "op": "SendMessage",
+    "params": {
+     "QueueUrl": "${0.QueueUrl}",
+     "MessageBody": "first",
+     "MessageGroupId": "g1",
+     "MessageDeduplicationId": "d1"
+    }
+   },
+   {
+    "op": "SendMessage",
+    "params": {
+     "QueueUrl": "${0.QueueUrl}",
+     "MessageBody": "second",
+     "MessageGroupId": "g1",
+     "MessageDeduplicationId": "d2"
+    }
+   },
+   {
+    "op": "ReceiveMessage",
+    "params": {
+     "QueueUrl": "${0.QueueUrl}",
+     "MaxNumberOfMessages": 1,
+     "VisibilityTimeout": 30,
+     "WaitTimeSeconds": 3
+    }
+   },
+   {
+    "op": "ReceiveMessage",
+    "params": {
+     "QueueUrl": "${0.QueueUrl}",
+     "MaxNumberOfMessages": 1,
+     "WaitTimeSeconds": 1
+    }
+   },
+   {
+    "op": "ChangeMessageVisibility",
+    "params": {
+     "QueueUrl": "${0.QueueUrl}",
+     "ReceiptHandle": "${3.Messages.0.ReceiptHandle}",
+     "VisibilityTimeout": 0
+    }
+   },
+   {
+    "op": "ReceiveMessage",
+    "params": {
+     "QueueUrl": "${0.QueueUrl}",
+     "MaxNumberOfMessages": 1,
+     "VisibilityTimeout": 30,
+     "WaitTimeSeconds": 3,
+     "MessageSystemAttributeNames": [
+      "ApproximateReceiveCount"
+     ]
+    }
+   }
+  ]
+ },
+ {
+  "name": "fifo_recv_request_attempt_id_retry_and_standard",
+  "service": "sqs",
+  "resources": {
+   "q1": "fifo",
+   "q2": "queue"
+  },
+  "expect": "Retrying ReceiveMessage with the same ReceiveRequestAttemptId during visibility returns the same message and handle while another id is blocked; ReceiveRequestAttemptId fails on standard queues.",
+  "steps": [
+   {
+    "op": "CreateQueue",
+    "params": {
+     "QueueName": "${q1}",
+     "Attributes": {
+      "FifoQueue": "true"
+     }
+    }
+   },
+   {
+    "op": "SendMessage",
+    "params": {
+     "QueueUrl": "${0.QueueUrl}",
+     "MessageBody": "m1",
+     "MessageGroupId": "g1",
+     "MessageDeduplicationId": "d1"
+    }
+   },
+   {
+    "op": "SendMessage",
+    "params": {
+     "QueueUrl": "${0.QueueUrl}",
+     "MessageBody": "m2",
+     "MessageGroupId": "g1",
+     "MessageDeduplicationId": "d2"
+    }
+   },
+   {
+    "op": "ReceiveMessage",
+    "params": {
+     "QueueUrl": "${0.QueueUrl}",
+     "MaxNumberOfMessages": 1,
+     "VisibilityTimeout": 10,
+     "WaitTimeSeconds": 3,
+     "ReceiveRequestAttemptId": "attempt-1"
+    }
+   },
+   {
+    "op": "ReceiveMessage",
+    "params": {
+     "QueueUrl": "${0.QueueUrl}",
+     "MaxNumberOfMessages": 1,
+     "VisibilityTimeout": 10,
+     "WaitTimeSeconds": 3,
+     "ReceiveRequestAttemptId": "attempt-1"
+    }
+   },
+   {
+    "op": "ReceiveMessage",
+    "params": {
+     "QueueUrl": "${0.QueueUrl}",
+     "MaxNumberOfMessages": 1,
+     "WaitTimeSeconds": 1,
+     "ReceiveRequestAttemptId": "attempt-2"
+    }
+   },
+   {
+    "op": "DeleteMessage",
+    "params": {
+     "QueueUrl": "${0.QueueUrl}",
+     "ReceiptHandle": "${3.Messages.0.ReceiptHandle}"
+    }
+   },
+   {
+    "op": "ReceiveMessage",
+    "params": {
+     "QueueUrl": "${0.QueueUrl}",
+     "MaxNumberOfMessages": 1,
+     "WaitTimeSeconds": 3,
+     "ReceiveRequestAttemptId": "attempt-1"
+    }
+   },
+   {
+    "op": "CreateQueue",
+    "params": {
+     "QueueName": "${q2}"
+    }
+   },
+   {
+    "op": "ReceiveMessage",
+    "params": {
+     "QueueUrl": "${8.QueueUrl}",
+     "WaitTimeSeconds": 1,
+     "ReceiveRequestAttemptId": "std-attempt"
+    }
+   }
+  ]
+ },
+ {
+  "name": "fifo_recv_system_attributes_and_sequence_order",
+  "service": "sqs",
+  "resources": {
+   "q1": "fifo"
+  },
+  "expect": "FIFO messages expose MessageGroupId, MessageDeduplicationId, and strictly increasing 20-digit SequenceNumber matching SendMessage via both MessageSystemAttributeNames and legacy AttributeNames.",
+  "steps": [
+   {
+    "op": "CreateQueue",
+    "params": {
+     "QueueName": "${q1}",
+     "Attributes": {
+      "FifoQueue": "true"
+     }
+    }
+   },
+   {
+    "op": "SendMessage",
+    "params": {
+     "QueueUrl": "${0.QueueUrl}",
+     "MessageBody": "s1",
+     "MessageGroupId": "g1",
+     "MessageDeduplicationId": "d1"
+    }
+   },
+   {
+    "op": "SendMessage",
+    "params": {
+     "QueueUrl": "${0.QueueUrl}",
+     "MessageBody": "s2",
+     "MessageGroupId": "g1",
+     "MessageDeduplicationId": "d2"
+    }
+   },
+   {
+    "op": "SendMessage",
+    "params": {
+     "QueueUrl": "${0.QueueUrl}",
+     "MessageBody": "s3",
+     "MessageGroupId": "g1",
+     "MessageDeduplicationId": "d3"
+    }
+   },
+   {
+    "op": "SendMessage",
+    "params": {
+     "QueueUrl": "${0.QueueUrl}",
+     "MessageBody": "s4",
+     "MessageGroupId": "g2",
+     "MessageDeduplicationId": "d4"
+    }
+   },
+   {
+    "op": "ReceiveMessage",
+    "params": {
+     "QueueUrl": "${0.QueueUrl}",
+     "MaxNumberOfMessages": 10,
+     "VisibilityTimeout": 30,
+     "WaitTimeSeconds": 3,
+     "MessageSystemAttributeNames": [
+      "MessageGroupId",
+      "MessageDeduplicationId",
+      "SequenceNumber"
+     ]
+    }
+   },
+   {
+    "op": "ChangeMessageVisibility",
+    "params": {
+     "QueueUrl": "${0.QueueUrl}",
+     "ReceiptHandle": "${5.Messages.0.ReceiptHandle}",
+     "VisibilityTimeout": 0
+    }
+   },
+   {
+    "op": "ReceiveMessage",
+    "params": {
+     "QueueUrl": "${0.QueueUrl}",
+     "MaxNumberOfMessages": 1,
+     "VisibilityTimeout": 30,
+     "WaitTimeSeconds": 3,
+     "AttributeNames": [
+      "All"
+     ]
+    }
+   }
+  ]
+ },
+ {
+  "name": "fifo_dlq_mismatched_queue_types_rejected",
+  "service": "sqs",
+  "resources": {
+   "q1": "fifo",
+   "q2": "queue"
+  },
+  "expect": "RedrivePolicy must reject linking a FIFO source to a standard DLQ and linking a standard source to a FIFO DLQ.",
+  "steps": [
+   {
+    "op": "CreateQueue",
+    "params": {
+     "QueueName": "${q1}",
+     "Attributes": {
+      "FifoQueue": "true"
+     }
+    }
+   },
+   {
+    "op": "CreateQueue",
+    "params": {
+     "QueueName": "${q2}"
+    }
+   },
+   {
+    "op": "GetQueueAttributes",
+    "params": {
+     "QueueUrl": "${0.QueueUrl}",
+     "AttributeNames": [
+      "QueueArn"
+     ]
+    }
+   },
+   {
+    "op": "GetQueueAttributes",
+    "params": {
+     "QueueUrl": "${1.QueueUrl}",
+     "AttributeNames": [
+      "QueueArn"
+     ]
+    }
+   },
+   {
+    "op": "SetQueueAttributes",
+    "params": {
+     "QueueUrl": "${0.QueueUrl}",
+     "Attributes": {
+      "RedrivePolicy": "{\"deadLetterTargetArn\":\"${3.Attributes.QueueArn}\",\"maxReceiveCount\":2}"
+     }
+    }
+   },
+   {
+    "op": "SetQueueAttributes",
+    "params": {
+     "QueueUrl": "${1.QueueUrl}",
+     "Attributes": {
+      "RedrivePolicy": "{\"deadLetterTargetArn\":\"${2.Attributes.QueueArn}\",\"maxReceiveCount\":2}"
+     }
+    }
+   }
+  ]
+ },
+ {
+  "name": "fifo_dlq_redrive_and_list_source_queues",
+  "service": "sqs",
+  "resources": {
+   "q1": "fifo",
+   "q2": "fifo"
+  },
+  "expect": "FIFO messages exceeding maxReceiveCount move to the FIFO DLQ preserving MessageGroupId, MessageDeduplicationId, and DeadLetterQueueSourceArn, and ListDeadLetterSourceQueues reports the source.",
+  "steps": [
+   {
+    "op": "CreateQueue",
+    "params": {
+     "QueueName": "${q1}",
+     "Attributes": {
+      "FifoQueue": "true"
+     }
+    }
+   },
+   {
+    "op": "GetQueueAttributes",
+    "params": {
+     "QueueUrl": "${0.QueueUrl}",
+     "AttributeNames": [
+      "QueueArn"
+     ]
+    }
+   },
+   {
+    "op": "CreateQueue",
+    "params": {
+     "QueueName": "${q2}",
+     "Attributes": {
+      "FifoQueue": "true",
+      "VisibilityTimeout": "1",
+      "RedrivePolicy": "{\"deadLetterTargetArn\":\"${1.Attributes.QueueArn}\",\"maxReceiveCount\":2}"
+     }
+    }
+   },
+   {
+    "op": "ListDeadLetterSourceQueues",
+    "params": {
+     "QueueUrl": "${0.QueueUrl}"
+    }
+   },
+   {
+    "op": "SendMessage",
+    "params": {
+     "QueueUrl": "${2.QueueUrl}",
+     "MessageBody": "poison",
+     "MessageGroupId": "g1",
+     "MessageDeduplicationId": "d-poison"
+    }
+   },
+   {
+    "op": "ReceiveMessage",
+    "params": {
+     "QueueUrl": "${2.QueueUrl}",
+     "MaxNumberOfMessages": 1,
+     "VisibilityTimeout": 1,
+     "WaitTimeSeconds": 3
+    }
+   },
+   {
+    "sleep": 2
+   },
+   {
+    "op": "ReceiveMessage",
+    "params": {
+     "QueueUrl": "${2.QueueUrl}",
+     "MaxNumberOfMessages": 1,
+     "VisibilityTimeout": 1,
+     "WaitTimeSeconds": 3
+    }
+   },
+   {
+    "sleep": 2
+   },
+   {
+    "op": "ReceiveMessage",
+    "params": {
+     "QueueUrl": "${2.QueueUrl}",
+     "MaxNumberOfMessages": 1,
+     "WaitTimeSeconds": 1
+    }
+   },
+   {
+    "op": "ReceiveMessage",
+    "params": {
+     "QueueUrl": "${0.QueueUrl}",
+     "MaxNumberOfMessages": 1,
+     "WaitTimeSeconds": 3,
+     "MessageSystemAttributeNames": [
+      "MessageGroupId",
+      "MessageDeduplicationId",
+      "SequenceNumber",
+      "DeadLetterQueueSourceArn"
+     ]
+    }
+   }
+  ]
+ },
+ {
+  "name": "fifo_dlq_poison_move_unblocks_group",
+  "service": "sqs",
+  "resources": {
+   "q1": "fifo",
+   "q2": "fifo"
+  },
+  "expect": "When a head-of-group poison message exceeds maxReceiveCount and moves to the FIFO DLQ, the next message in that same MessageGroupId becomes immediately receivable.",
+  "steps": [
+   {
+    "op": "CreateQueue",
+    "params": {
+     "QueueName": "${q1}",
+     "Attributes": {
+      "FifoQueue": "true"
+     }
+    }
+   },
+   {
+    "op": "GetQueueAttributes",
+    "params": {
+     "QueueUrl": "${0.QueueUrl}",
+     "AttributeNames": [
+      "QueueArn"
+     ]
+    }
+   },
+   {
+    "op": "CreateQueue",
+    "params": {
+     "QueueName": "${q2}",
+     "Attributes": {
+      "FifoQueue": "true",
+      "VisibilityTimeout": "1",
+      "RedrivePolicy": "{\"deadLetterTargetArn\":\"${1.Attributes.QueueArn}\",\"maxReceiveCount\":1}"
+     }
+    }
+   },
+   {
+    "op": "SendMessage",
+    "params": {
+     "QueueUrl": "${2.QueueUrl}",
+     "MessageBody": "poison",
+     "MessageGroupId": "g1",
+     "MessageDeduplicationId": "d1"
+    }
+   },
+   {
+    "op": "SendMessage",
+    "params": {
+     "QueueUrl": "${2.QueueUrl}",
+     "MessageBody": "healthy",
+     "MessageGroupId": "g1",
+     "MessageDeduplicationId": "d2"
+    }
+   },
+   {
+    "op": "ReceiveMessage",
+    "params": {
+     "QueueUrl": "${2.QueueUrl}",
+     "MaxNumberOfMessages": 1,
+     "VisibilityTimeout": 1,
+     "WaitTimeSeconds": 3
+    }
+   },
+   {
+    "sleep": 2
+   },
+   {
+    "op": "ReceiveMessage",
+    "params": {
+     "QueueUrl": "${2.QueueUrl}",
+     "MaxNumberOfMessages": 1,
+     "VisibilityTimeout": 30,
+     "WaitTimeSeconds": 3
+    }
+   },
+   {
+    "op": "ReceiveMessage",
+    "params": {
+     "QueueUrl": "${0.QueueUrl}",
+     "MaxNumberOfMessages": 1,
+     "WaitTimeSeconds": 3
+    }
+   }
+  ]
+ },
+ {
+  "name": "standard_queue_message_group_id_accepted",
+  "service": "sqs",
+  "resources": {
+   "q1": "queue"
+  },
+  "expect": "Standard queues now accept MessageGroupId (SQS Fair Queues) without returning SequenceNumber, while MessageDeduplicationId is still rejected; older emulators wrongly reject MessageGroupId.",
+  "steps": [
+   {
+    "op": "CreateQueue",
+    "params": {
+     "QueueName": "${q1}"
+    }
+   },
+   {
+    "op": "SendMessage",
+    "params": {
+     "QueueUrl": "${0.QueueUrl}",
+     "MessageBody": "fair-msg",
+     "MessageGroupId": "tenant-1"
+    }
+   },
+   {
+    "op": "ReceiveMessage",
+    "params": {
+     "QueueUrl": "${0.QueueUrl}",
+     "WaitTimeSeconds": 3,
+     "MessageSystemAttributeNames": [
+      "MessageGroupId",
+      "SequenceNumber"
+     ]
+    }
+   },
+   {
+    "op": "DeleteMessage",
+    "params": {
+     "QueueUrl": "${0.QueueUrl}",
+     "ReceiptHandle": "${2.Messages.0.ReceiptHandle}"
+    }
+   },
+   {
+    "op": "SendMessage",
+    "params": {
+     "QueueUrl": "${0.QueueUrl}",
+     "MessageBody": "bad-dedup",
+     "MessageGroupId": "tenant-1",
+     "MessageDeduplicationId": "d1"
+    }
+   },
+   {
+    "op": "SendMessage",
+    "params": {
+     "QueueUrl": "${0.QueueUrl}",
+     "MessageBody": "only-dedup",
+     "MessageDeduplicationId": "d2"
+    }
+   }
+  ]
+ },
+ {
+  "name": "standard_queue_message_group_id_non_blocking",
+  "service": "sqs",
+  "resources": {
+   "q1": "queue"
+  },
+  "expect": "Unlike FIFO queues, MessageGroupId on a standard queue does not block delivery of another message in the same group while one is in flight, yet still validates illegal characters.",
+  "steps": [
+   {
+    "op": "CreateQueue",
+    "params": {
+     "QueueName": "${q1}"
+    }
+   },
+   {
+    "op": "SendMessage",
+    "params": {
+     "QueueUrl": "${0.QueueUrl}",
+     "MessageBody": "t1-msg1",
+     "MessageGroupId": "tenant-1"
+    }
+   },
+   {
+    "op": "ReceiveMessage",
+    "params": {
+     "QueueUrl": "${0.QueueUrl}",
+     "VisibilityTimeout": 30,
+     "WaitTimeSeconds": 3
+    }
+   },
+   {
+    "op": "SendMessage",
+    "params": {
+     "QueueUrl": "${0.QueueUrl}",
+     "MessageBody": "t1-msg2",
+     "MessageGroupId": "tenant-1"
+    }
+   },
+   {
+    "op": "ReceiveMessage",
+    "params": {
+     "QueueUrl": "${0.QueueUrl}",
+     "VisibilityTimeout": 30,
+     "WaitTimeSeconds": 3,
+     "MessageSystemAttributeNames": [
+      "MessageGroupId"
+     ]
+    }
+   },
+   {
+    "op": "SendMessage",
+    "params": {
+     "QueueUrl": "${0.QueueUrl}",
+     "MessageBody": "bad-group",
+     "MessageGroupId": "tenant 1"
+    }
+   }
+  ]
+ },
+ {
+  "name": "batch_send_counts_0_1_10_11_standard_and_fifo",
+  "service": "sqs",
+  "resources": {
+   "q1": "queue",
+   "q2": "fifo"
+  },
+  "expect": "SendMessageBatch rejects 0 entries (EmptyBatchRequest) and 11 entries (TooManyEntriesInBatchRequest) while accepting 1 and 10 on both standard and FIFO queues.",
+  "steps": [
+   {
+    "op": "CreateQueue",
+    "params": {
+     "QueueName": "${q1}"
+    }
+   },
+   {
+    "op": "SendMessageBatch",
+    "params": {
+     "QueueUrl": "${0.QueueUrl}",
+     "Entries": []
+    }
+   },
+   {
+    "op": "SendMessageBatch",
+    "params": {
+     "QueueUrl": "${0.QueueUrl}",
+     "Entries": [
+      {
+       "Id": "s1",
+       "MessageBody": "b1"
+      }
+     ]
+    }
+   },
+   {
+    "op": "SendMessageBatch",
+    "params": {
+     "QueueUrl": "${0.QueueUrl}",
+     "Entries": [
+      {
+       "Id": "m1",
+       "MessageBody": "1"
+      },
+      {
+       "Id": "m2",
+       "MessageBody": "2"
+      },
+      {
+       "Id": "m3",
+       "MessageBody": "3"
+      },
+      {
+       "Id": "m4",
+       "MessageBody": "4"
+      },
+      {
+       "Id": "m5",
+       "MessageBody": "5"
+      },
+      {
+       "Id": "m6",
+       "MessageBody": "6"
+      },
+      {
+       "Id": "m7",
+       "MessageBody": "7"
+      },
+      {
+       "Id": "m8",
+       "MessageBody": "8"
+      },
+      {
+       "Id": "m9",
+       "MessageBody": "9"
+      },
+      {
+       "Id": "m10",
+       "MessageBody": "10"
+      }
+     ]
+    }
+   },
+   {
+    "op": "SendMessageBatch",
+    "params": {
+     "QueueUrl": "${0.QueueUrl}",
+     "Entries": [
+      {
+       "Id": "x1",
+       "MessageBody": "1"
+      },
+      {
+       "Id": "x2",
+       "MessageBody": "2"
+      },
+      {
+       "Id": "x3",
+       "MessageBody": "3"
+      },
+      {
+       "Id": "x4",
+       "MessageBody": "4"
+      },
+      {
+       "Id": "x5",
+       "MessageBody": "5"
+      },
+      {
+       "Id": "x6",
+       "MessageBody": "6"
+      },
+      {
+       "Id": "x7",
+       "MessageBody": "7"
+      },
+      {
+       "Id": "x8",
+       "MessageBody": "8"
+      },
+      {
+       "Id": "x9",
+       "MessageBody": "9"
+      },
+      {
+       "Id": "x10",
+       "MessageBody": "10"
+      },
+      {
+       "Id": "x11",
+       "MessageBody": "11"
+      }
+     ]
+    }
+   },
+   {
+    "op": "CreateQueue",
+    "params": {
+     "QueueName": "${q2}",
+     "Attributes": {
+      "FifoQueue": "true"
+     }
+    }
+   },
+   {
+    "op": "SendMessageBatch",
+    "params": {
+     "QueueUrl": "${5.QueueUrl}",
+     "Entries": []
+    }
+   },
+   {
+    "op": "SendMessageBatch",
+    "params": {
+     "QueueUrl": "${5.QueueUrl}",
+     "Entries": [
+      {
+       "Id": "f1",
+       "MessageBody": "b1",
+       "MessageGroupId": "g1",
+       "MessageDeduplicationId": "d1"
+      }
+     ]
+    }
+   },
+   {
+    "op": "SendMessageBatch",
+    "params": {
+     "QueueUrl": "${5.QueueUrl}",
+     "Entries": [
+      {
+       "Id": "fm1",
+       "MessageBody": "1",
+       "MessageGroupId": "g1",
+       "MessageDeduplicationId": "fd1"
+      },
+      {
+       "Id": "fm2",
+       "MessageBody": "2",
+       "MessageGroupId": "g1",
+       "MessageDeduplicationId": "fd2"
+      },
+      {
+       "Id": "fm3",
+       "MessageBody": "3",
+       "MessageGroupId": "g1",
+       "MessageDeduplicationId": "fd3"
+      },
+      {
+       "Id": "fm4",
+       "MessageBody": "4",
+       "MessageGroupId": "g1",
+       "MessageDeduplicationId": "fd4"
+      },
+      {
+       "Id": "fm5",
+       "MessageBody": "5",
+       "MessageGroupId": "g1",
+       "MessageDeduplicationId": "fd5"
+      },
+      {
+       "Id": "fm6",
+       "MessageBody": "6",
+       "MessageGroupId": "g1",
+       "MessageDeduplicationId": "fd6"
+      },
+      {
+       "Id": "fm7",
+       "MessageBody": "7",
+       "MessageGroupId": "g1",
+       "MessageDeduplicationId": "fd7"
+      },
+      {
+       "Id": "fm8",
+       "MessageBody": "8",
+       "MessageGroupId": "g1",
+       "MessageDeduplicationId": "fd8"
+      },
+      {
+       "Id": "fm9",
+       "MessageBody": "9",
+       "MessageGroupId": "g1",
+       "MessageDeduplicationId": "fd9"
+      },
+      {
+       "Id": "fm10",
+       "MessageBody": "10",
+       "MessageGroupId": "g1",
+       "MessageDeduplicationId": "fd10"
+      }
+     ]
+    }
+   },
+   {
+    "op": "SendMessageBatch",
+    "params": {
+     "QueueUrl": "${5.QueueUrl}",
+     "Entries": [
+      {
+       "Id": "fx1",
+       "MessageBody": "1",
+       "MessageGroupId": "g1",
+       "MessageDeduplicationId": "xd1"
+      },
+      {
+       "Id": "fx2",
+       "MessageBody": "2",
+       "MessageGroupId": "g1",
+       "MessageDeduplicationId": "xd2"
+      },
+      {
+       "Id": "fx3",
+       "MessageBody": "3",
+       "MessageGroupId": "g1",
+       "MessageDeduplicationId": "xd3"
+      },
+      {
+       "Id": "fx4",
+       "MessageBody": "4",
+       "MessageGroupId": "g1",
+       "MessageDeduplicationId": "xd4"
+      },
+      {
+       "Id": "fx5",
+       "MessageBody": "5",
+       "MessageGroupId": "g1",
+       "MessageDeduplicationId": "xd5"
+      },
+      {
+       "Id": "fx6",
+       "MessageBody": "6",
+       "MessageGroupId": "g1",
+       "MessageDeduplicationId": "xd6"
+      },
+      {
+       "Id": "fx7",
+       "MessageBody": "7",
+       "MessageGroupId": "g1",
+       "MessageDeduplicationId": "xd7"
+      },
+      {
+       "Id": "fx8",
+       "MessageBody": "8",
+       "MessageGroupId": "g1",
+       "MessageDeduplicationId": "xd8"
+      },
+      {
+       "Id": "fx9",
+       "MessageBody": "9",
+       "MessageGroupId": "g1",
+       "MessageDeduplicationId": "xd9"
+      },
+      {
+       "Id": "fx10",
+       "MessageBody": "10",
+       "MessageGroupId": "g1",
+       "MessageDeduplicationId": "xd10"
+      },
+      {
+       "Id": "fx11",
+       "MessageBody": "11",
+       "MessageGroupId": "g1",
+       "MessageDeduplicationId": "xd11"
+      }
+     ]
+    }
+   }
+  ]
+ },
+ {
+  "name": "batch_send_duplicate_and_invalid_ids",
+  "service": "sqs",
+  "resources": {
+   "q1": "queue"
+  },
+  "expect": "Batch entry Ids reject duplicates (BatchEntryIdsNotDistinct) and invalid characters, empty, or 81-char Ids (InvalidBatchEntryId) while accepting 80-char alnum/hyphen/underscore Ids.",
+  "steps": [
+   {
+    "op": "CreateQueue",
+    "params": {
+     "QueueName": "${q1}"
+    }
+   },
+   {
+    "op": "SendMessageBatch",
+    "params": {
+     "QueueUrl": "${0.QueueUrl}",
+     "Entries": [
+      {
+       "Id": "e1",
+       "MessageBody": "a"
+      },
+      {
+       "Id": "e1",
+       "MessageBody": "b"
+      }
+     ]
+    }
+   },
+   {
+    "op": "SendMessageBatch",
+    "params": {
+     "QueueUrl": "${0.QueueUrl}",
+     "Entries": [
+      {
+       "Id": "ok",
+       "MessageBody": "a"
+      },
+      {
+       "Id": "bad id",
+       "MessageBody": "b"
+      }
+     ]
+    }
+   },
+   {
+    "op": "SendMessageBatch",
+    "params": {
+     "QueueUrl": "${0.QueueUrl}",
+     "Entries": [
+      {
+       "Id": "ok",
+       "MessageBody": "a"
+      },
+      {
+       "Id": "bad.id",
+       "MessageBody": "b"
+      }
+     ]
+    }
+   },
+   {
+    "op": "SendMessageBatch",
+    "params": {
+     "QueueUrl": "${0.QueueUrl}",
+     "Entries": [
+      {
+       "Id": "",
+       "MessageBody": "a"
+      }
+     ]
+    }
+   },
+   {
+    "op": "SendMessageBatch",
+    "params": {
+     "QueueUrl": "${0.QueueUrl}",
+     "Entries": [
+      {
+       "Id": "0123456789-abcdefgh_0123456789-abcdefgh_0123456789-abcdefgh_0123456789-abcdefgh_x",
+       "MessageBody": "a"
+      }
+     ]
+    }
+   },
+   {
+    "op": "SendMessageBatch",
+    "params": {
+     "QueueUrl": "${0.QueueUrl}",
+     "Entries": [
+      {
+       "Id": "0123456789-abcdefgh_0123456789-abcdefgh_0123456789-abcdefgh_0123456789-abcdefgh_",
+       "MessageBody": "a"
+      }
+     ]
+    }
+   }
+  ]
+ },
+ {
+  "name": "batch_send_standard_mixed_invalid_entries",
+  "service": "sqs",
+  "resources": {
+   "q1": "queue"
+  },
+  "expect": "Mixing one valid entry with each kind of invalid standard entry exposes which errors return HTTP 200 partial Failed entries versus whole-batch HTTP 400 errors.",
+  "steps": [
+   {
+    "op": "CreateQueue",
+    "params": {
+     "QueueName": "${q1}",
+     "Attributes": {
+      "MaximumMessageSize": "1024"
+     }
+    }
+   },
+   {
+    "op": "SendMessageBatch",
+    "params": {
+     "QueueUrl": "${0.QueueUrl}",
+     "Entries": [
+      {
+       "Id": "ok1",
+       "MessageBody": "valid"
+      },
+      {
+       "Id": "bad_char",
+       "MessageBody": "null\u0000byte"
+      }
+     ]
+    }
+   },
+   {
+    "op": "SendMessageBatch",
+    "params": {
+     "QueueUrl": "${0.QueueUrl}",
+     "Entries": [
+      {
+       "Id": "ok2",
+       "MessageBody": "valid"
+      },
+      {
+       "Id": "bad_delay_hi",
+       "MessageBody": "valid",
+       "DelaySeconds": 901
+      }
+     ]
+    }
+   },
+   {
+    "op": "SendMessageBatch",
+    "params": {
+     "QueueUrl": "${0.QueueUrl}",
+     "Entries": [
+      {
+       "Id": "ok3",
+       "MessageBody": "valid"
+      },
+      {
+       "Id": "bad_delay_lo",
+       "MessageBody": "valid",
+       "DelaySeconds": -1
+      }
+     ]
+    }
+   },
+   {
+    "op": "SendMessageBatch",
+    "params": {
+     "QueueUrl": "${0.QueueUrl}",
+     "Entries": [
+      {
+       "Id": "ok4",
+       "MessageBody": "valid"
+      },
+      {
+       "Id": "bad_dedup",
+       "MessageBody": "valid",
+       "MessageDeduplicationId": "d1"
+      }
+     ]
+    }
+   },
+   {
+    "op": "SendMessageBatch",
+    "params": {
+     "QueueUrl": "${0.QueueUrl}",
+     "Entries": [
+      {
+       "Id": "ok5",
+       "MessageBody": "valid"
+      },
+      {
+       "Id": "bad_empty",
+       "MessageBody": ""
+      }
+     ]
+    }
+   },
+   {
+    "op": "SendMessageBatch",
+    "params": {
+     "QueueUrl": "${0.QueueUrl}",
+     "Entries": [
+      {
+       "Id": "ok6",
+       "MessageBody": "valid"
+      },
+      {
+       "Id": "bad_size",
+       "MessageBody": "0123456789abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMN0123456789abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMN0123456789abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMN0123456789abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMN0123456789abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMN0123456789abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMN0123456789abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMN0123456789abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMN0123456789abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMN0123456789abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMN0123456789abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMN0123456789abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMN0123456789abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMN0123456789abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMN0123456789abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMN0123456789abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMN0123456789abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMN0123456789abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMN0123456789abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMN0123456789abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMN0123456789abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMN"
+      }
+     ]
+    }
+   },
+   {
+    "op": "SendMessageBatch",
+    "params": {
+     "QueueUrl": "${0.QueueUrl}",
+     "Entries": [
+      {
+       "Id": "ok7",
+       "MessageBody": "valid"
+      },
+      {
+       "Id": "bad_attr",
+       "MessageBody": "valid",
+       "MessageAttributes": {
+        "AWS.reserved": {
+         "DataType": "String",
+         "StringValue": "x"
+        }
+       }
+      }
+     ]
+    }
+   }
+  ]
+ },
+ {
+  "name": "batch_send_fifo_mixed_invalid_entries",
+  "service": "sqs",
+  "resources": {
+   "q1": "fifo"
+  },
+  "expect": "Mixing one valid FIFO entry with each kind of invalid FIFO entry tests partial Failed vs whole-batch errors, while DelaySeconds 0 succeeds alongside a normal entry.",
+  "steps": [
+   {
+    "op": "CreateQueue",
+    "params": {
+     "QueueName": "${q1}",
+     "Attributes": {
+      "FifoQueue": "true"
+     }
+    }
+   },
+   {
+    "op": "SendMessageBatch",
+    "params": {
+     "QueueUrl": "${0.QueueUrl}",
+     "Entries": [
+      {
+       "Id": "ok1",
+       "MessageBody": "v",
+       "MessageGroupId": "g1",
+       "MessageDeduplicationId": "d1"
+      },
+      {
+       "Id": "no_grp",
+       "MessageBody": "v",
+       "MessageDeduplicationId": "d2"
+      }
+     ]
+    }
+   },
+   {
+    "op": "SendMessageBatch",
+    "params": {
+     "QueueUrl": "${0.QueueUrl}",
+     "Entries": [
+      {
+       "Id": "ok2",
+       "MessageBody": "v",
+       "MessageGroupId": "g1",
+       "MessageDeduplicationId": "d3"
+      },
+      {
+       "Id": "no_dedup",
+       "MessageBody": "v",
+       "MessageGroupId": "g1"
+      }
+     ]
+    }
+   },
+   {
+    "op": "SendMessageBatch",
+    "params": {
+     "QueueUrl": "${0.QueueUrl}",
+     "Entries": [
+      {
+       "Id": "ok3",
+       "MessageBody": "v",
+       "MessageGroupId": "g1",
+       "MessageDeduplicationId": "d4"
+      },
+      {
+       "Id": "bad_delay",
+       "MessageBody": "v",
+       "MessageGroupId": "g1",
+       "MessageDeduplicationId": "d5",
+       "DelaySeconds": 5
+      }
+     ]
+    }
+   },
+   {
+    "op": "SendMessageBatch",
+    "params": {
+     "QueueUrl": "${0.QueueUrl}",
+     "Entries": [
+      {
+       "Id": "ok4",
+       "MessageBody": "v",
+       "MessageGroupId": "g1",
+       "MessageDeduplicationId": "d6"
+      },
+      {
+       "Id": "bad_grp",
+       "MessageBody": "v",
+       "MessageGroupId": "bad group",
+       "MessageDeduplicationId": "d7"
+      }
+     ]
+    }
+   },
+   {
+    "op": "SendMessageBatch",
+    "params": {
+     "QueueUrl": "${0.QueueUrl}",
+     "Entries": [
+      {
+       "Id": "ok5",
+       "MessageBody": "v",
+       "MessageGroupId": "g1",
+       "MessageDeduplicationId": "d8"
+      },
+      {
+       "Id": "bad_body",
+       "MessageBody": "bad\u0000",
+       "MessageGroupId": "g1",
+       "MessageDeduplicationId": "d9"
+      }
+     ]
+    }
+   },
+   {
+    "op": "SendMessageBatch",
+    "params": {
+     "QueueUrl": "${0.QueueUrl}",
+     "Entries": [
+      {
+       "Id": "ok6",
+       "MessageBody": "v",
+       "MessageGroupId": "g1",
+       "MessageDeduplicationId": "d10"
+      },
+      {
+       "Id": "zero_delay",
+       "MessageBody": "v",
+       "MessageGroupId": "g1",
+       "MessageDeduplicationId": "d11",
+       "DelaySeconds": 0
+      }
+     ]
+    }
+   }
+  ]
+ },
+ {
+  "name": "batch_send_total_size_over_limit",
+  "service": "sqs",
+  "resources": {
+   "q1": "queue"
+  },
+  "expect": "On a queue with MaximumMessageSize 1024, tests whether two 600-byte entries trigger BatchRequestTooLong and verifies MessageAttributes count toward message size.",
+  "steps": [
+   {
+    "op": "CreateQueue",
+    "params": {
+     "QueueName": "${q1}",
+     "Attributes": {
+      "MaximumMessageSize": "1024"
+     }
+    }
+   },
+   {
+    "op": "SendMessageBatch",
+    "params": {
+     "QueueUrl": "${0.QueueUrl}",
+     "Entries": [
+      {
+       "Id": "s600a",
+       "MessageBody": "0123456789abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMN0123456789abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMN0123456789abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMN0123456789abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMN0123456789abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMN0123456789abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMN0123456789abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMN0123456789abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMN0123456789abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMN0123456789abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMN0123456789abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMN0123456789abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMN"
+      },
+      {
+       "Id": "s600b",
+       "MessageBody": "0123456789abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMN0123456789abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMN0123456789abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMN0123456789abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMN0123456789abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMN0123456789abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMN0123456789abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMN0123456789abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMN0123456789abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMN0123456789abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMN0123456789abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMN0123456789abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMN"
+      }
+     ]
+    }
+   },
+   {
+    "op": "SendMessageBatch",
+    "params": {
+     "QueueUrl": "${0.QueueUrl}",
+     "Entries": [
+      {
+       "Id": "body_plus_attr",
+       "MessageBody": "0123456789abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMN0123456789abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMN0123456789abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMN0123456789abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMN0123456789abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMN0123456789abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMN0123456789abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMN0123456789abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMN0123456789abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMN0123456789abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMN0123456789abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMN0123456789abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMN0123456789abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMN0123456789abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMN0123456789abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMN0123456789abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMN0123456789abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMN0123456789abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMN0123456789abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMN0123456789abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMN",
+       "MessageAttributes": {
+        "k": {
+         "DataType": "String",
+         "StringValue": "012345678901234567890123456789"
+        }
+       }
+      }
+     ]
+    }
+   },
+   {
+    "op": "SendMessageBatch",
+    "params": {
+     "QueueUrl": "${0.QueueUrl}",
+     "Entries": [
+      {
+       "Id": "s500a",
+       "MessageBody": "0123456789abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMN0123456789abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMN0123456789abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMN0123456789abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMN0123456789abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMN0123456789abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMN0123456789abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMN0123456789abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMN0123456789abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMN0123456789abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMN"
+      },
+      {
+       "Id": "s500b",
+       "MessageBody": "0123456789abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMN0123456789abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMN0123456789abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMN0123456789abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMN0123456789abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMN0123456789abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMN0123456789abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMN0123456789abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMN0123456789abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMN0123456789abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMN"
+      }
+     ]
+    }
+   }
+  ]
+ },
+ {
+  "name": "batch_send_fifo_duplicate_dedup_in_batch",
+  "service": "sqs",
+  "resources": {
+   "q1": "fifo",
+   "q2": "fifo"
+  },
+  "expect": "Duplicate MessageDeduplicationIds (explicit or content-based) inside one SendMessageBatch both appear in Successful with identical MessageId and SequenceNumber, but only one message is delivered.",
+  "steps": [
+   {
+    "op": "CreateQueue",
+    "params": {
+     "QueueName": "${q1}",
+     "Attributes": {
+      "FifoQueue": "true"
+     }
+    }
+   },
+   {
+    "op": "SendMessageBatch",
+    "params": {
+     "QueueUrl": "${0.QueueUrl}",
+     "Entries": [
+      {
+       "Id": "e1",
+       "MessageBody": "first",
+       "MessageGroupId": "g1",
+       "MessageDeduplicationId": "same-d"
+      },
+      {
+       "Id": "e2",
+       "MessageBody": "second",
+       "MessageGroupId": "g1",
+       "MessageDeduplicationId": "same-d"
+      },
+      {
+       "Id": "e3",
+       "MessageBody": "third",
+       "MessageGroupId": "g1",
+       "MessageDeduplicationId": "other-d"
+      }
+     ]
+    }
+   },
+   {
+    "op": "ReceiveMessage",
+    "params": {
+     "QueueUrl": "${0.QueueUrl}",
+     "MaxNumberOfMessages": 10,
+     "WaitTimeSeconds": 3,
+     "MessageSystemAttributeNames": [
+      "MessageDeduplicationId",
+      "SequenceNumber"
+     ]
+    }
+   },
+   {
+    "op": "ReceiveMessage",
+    "params": {
+     "QueueUrl": "${0.QueueUrl}",
+     "WaitTimeSeconds": 1
+    }
+   },
+   {
+    "op": "CreateQueue",
+    "params": {
+     "QueueName": "${q2}",
+     "Attributes": {
+      "FifoQueue": "true",
+      "ContentBasedDeduplication": "true"
+     }
+    }
+   },
+   {
+    "op": "SendMessageBatch",
+    "params": {
+     "QueueUrl": "${4.QueueUrl}",
+     "Entries": [
+      {
+       "Id": "c1",
+       "MessageBody": "dup-cbd",
+       "MessageGroupId": "g1"
+      },
+      {
+       "Id": "c2",
+       "MessageBody": "dup-cbd",
+       "MessageGroupId": "g1"
+      }
+     ]
+    }
+   },
+   {
+    "op": "ReceiveMessage",
+    "params": {
+     "QueueUrl": "${4.QueueUrl}",
+     "MaxNumberOfMessages": 10,
+     "WaitTimeSeconds": 3
+    }
+   },
+   {
+    "op": "ReceiveMessage",
+    "params": {
+     "QueueUrl": "${4.QueueUrl}",
+     "WaitTimeSeconds": 1
+    }
+   }
+  ]
+ },
+ {
+  "name": "batch_send_attributes_and_result_fields",
+  "service": "sqs",
+  "resources": {
+   "q1": "fifo",
+   "q2": "queue"
+  },
+  "expect": "Successful entries include MD5OfMessageAttributes only when MessageAttributes are present and SequenceNumber only on FIFO, while Failed entries carry Id, SenderFault, Code, and Message.",
+  "steps": [
+   {
+    "op": "CreateQueue",
+    "params": {
+     "QueueName": "${q1}",
+     "Attributes": {
+      "FifoQueue": "true"
+     }
+    }
+   },
+   {
+    "op": "SendMessageBatch",
+    "params": {
+     "QueueUrl": "${0.QueueUrl}",
+     "Entries": [
+      {
+       "Id": "with_attrs",
+       "MessageBody": "payload",
+       "MessageGroupId": "g1",
+       "MessageDeduplicationId": "d1",
+       "MessageAttributes": {
+        "s": {
+         "DataType": "String",
+         "StringValue": "hello"
+        },
+        "n": {
+         "DataType": "Number",
+         "StringValue": "42"
+        },
+        "b": {
+         "DataType": "Binary",
+         "BinaryValue": "bin-bytes"
+        }
+       }
+      },
+      {
+       "Id": "no_attrs",
+       "MessageBody": "plain",
+       "MessageGroupId": "g1",
+       "MessageDeduplicationId": "d2"
+      }
+     ]
+    }
+   },
+   {
+    "op": "ReceiveMessage",
+    "params": {
+     "QueueUrl": "${0.QueueUrl}",
+     "MaxNumberOfMessages": 10,
+     "WaitTimeSeconds": 3,
+     "MessageAttributeNames": [
+      "All"
+     ]
+    }
+   },
+   {
+    "op": "CreateQueue",
+    "params": {
+     "QueueName": "${q2}"
+    }
+   },
+   {
+    "op": "SendMessageBatch",
+    "params": {
+     "QueueUrl": "${3.QueueUrl}",
+     "Entries": [
+      {
+       "Id": "ok_std",
+       "MessageBody": "std-payload",
+       "MessageAttributes": {
+        "s": {
+         "DataType": "String",
+         "StringValue": "v"
+        },
+        "b": {
+         "DataType": "Binary",
+         "BinaryValue": "raw"
+        }
+       }
+      },
+      {
+       "Id": "fail_std",
+       "MessageBody": "bad",
+       "MessageDeduplicationId": "nope"
+      }
+     ]
+    }
+   }
+  ]
+ },
+ {
+  "name": "batch_delete_validation_empty_11_dup_ids",
+  "service": "sqs",
+  "resources": {
+   "q1": "queue"
+  },
+  "expect": "DeleteMessageBatch rejects empty entries, 11 entries, duplicate entry Ids, and invalid entry Ids with whole-batch HTTP 400 errors before processing handles.",
+  "steps": [
+   {
+    "op": "CreateQueue",
+    "params": {
+     "QueueName": "${q1}"
+    }
+   },
+   {
+    "op": "SendMessage",
+    "params": {
+     "QueueUrl": "${0.QueueUrl}",
+     "MessageBody": "m1"
+    }
+   },
+   {
+    "op": "ReceiveMessage",
+    "params": {
+     "QueueUrl": "${0.QueueUrl}",
+     "VisibilityTimeout": 30,
+     "WaitTimeSeconds": 3
+    }
+   },
+   {
+    "op": "DeleteMessageBatch",
+    "params": {
+     "QueueUrl": "${0.QueueUrl}",
+     "Entries": []
+    }
+   },
+   {
+    "op": "DeleteMessageBatch",
+    "params": {
+     "QueueUrl": "${0.QueueUrl}",
+     "Entries": [
+      {
+       "Id": "d1",
+       "ReceiptHandle": "h1"
+      },
+      {
+       "Id": "d2",
+       "ReceiptHandle": "h2"
+      },
+      {
+       "Id": "d3",
+       "ReceiptHandle": "h3"
+      },
+      {
+       "Id": "d4",
+       "ReceiptHandle": "h4"
+      },
+      {
+       "Id": "d5",
+       "ReceiptHandle": "h5"
+      },
+      {
+       "Id": "d6",
+       "ReceiptHandle": "h6"
+      },
+      {
+       "Id": "d7",
+       "ReceiptHandle": "h7"
+      },
+      {
+       "Id": "d8",
+       "ReceiptHandle": "h8"
+      },
+      {
+       "Id": "d9",
+       "ReceiptHandle": "h9"
+      },
+      {
+       "Id": "d10",
+       "ReceiptHandle": "h10"
+      },
+      {
+       "Id": "d11",
+       "ReceiptHandle": "h11"
+      }
+     ]
+    }
+   },
+   {
+    "op": "DeleteMessageBatch",
+    "params": {
+     "QueueUrl": "${0.QueueUrl}",
+     "Entries": [
+      {
+       "Id": "dup",
+       "ReceiptHandle": "${2.Messages.0.ReceiptHandle}"
+      },
+      {
+       "Id": "dup",
+       "ReceiptHandle": "${2.Messages.0.ReceiptHandle}"
+      }
+     ]
+    }
+   },
+   {
+    "op": "DeleteMessageBatch",
+    "params": {
+     "QueueUrl": "${0.QueueUrl}",
+     "Entries": [
+      {
+       "Id": "bad/id",
+       "ReceiptHandle": "${2.Messages.0.ReceiptHandle}"
+      }
+     ]
+    }
+   },
+   {
+    "op": "DeleteMessageBatch",
+    "params": {
+     "QueueUrl": "${0.QueueUrl}",
+     "Entries": [
+      {
+       "Id": "ok1",
+       "ReceiptHandle": "${2.Messages.0.ReceiptHandle}"
+      }
+     ]
+    }
+   }
+  ]
+ },
+ {
+  "name": "batch_delete_mixed_same_and_deleted_handles",
+  "service": "sqs",
+  "resources": {
+   "q1": "queue"
+  },
+  "expect": "DeleteMessageBatch returns partial Successful/Failed for mixed valid and bogus handles, and treats duplicate handles and already-deleted handles idempotently as Successful.",
+  "steps": [
+   {
+    "op": "CreateQueue",
+    "params": {
+     "QueueName": "${q1}"
+    }
+   },
+   {
+    "op": "SendMessage",
+    "params": {
+     "QueueUrl": "${0.QueueUrl}",
+     "MessageBody": "m1"
+    }
+   },
+   {
+    "op": "ReceiveMessage",
+    "params": {
+     "QueueUrl": "${0.QueueUrl}",
+     "VisibilityTimeout": 30,
+     "WaitTimeSeconds": 3
+    }
+   },
+   {
+    "op": "SendMessage",
+    "params": {
+     "QueueUrl": "${0.QueueUrl}",
+     "MessageBody": "m2"
+    }
+   },
+   {
+    "op": "ReceiveMessage",
+    "params": {
+     "QueueUrl": "${0.QueueUrl}",
+     "VisibilityTimeout": 30,
+     "WaitTimeSeconds": 3
+    }
+   },
+   {
+    "op": "SendMessage",
+    "params": {
+     "QueueUrl": "${0.QueueUrl}",
+     "MessageBody": "m3"
+    }
+   },
+   {
+    "op": "ReceiveMessage",
+    "params": {
+     "QueueUrl": "${0.QueueUrl}",
+     "VisibilityTimeout": 30,
+     "WaitTimeSeconds": 3
+    }
+   },
+   {
+    "op": "DeleteMessageBatch",
+    "params": {
+     "QueueUrl": "${0.QueueUrl}",
+     "Entries": [
+      {
+       "Id": "ok",
+       "ReceiptHandle": "${2.Messages.0.ReceiptHandle}"
+      },
+      {
+       "Id": "bad",
+       "ReceiptHandle": "invalid-handle-xyz"
+      }
+     ]
+    }
+   },
+   {
+    "op": "DeleteMessageBatch",
+    "params": {
+     "QueueUrl": "${0.QueueUrl}",
+     "Entries": [
+      {
+       "Id": "same1",
+       "ReceiptHandle": "${4.Messages.0.ReceiptHandle}"
+      },
+      {
+       "Id": "same2",
+       "ReceiptHandle": "${4.Messages.0.ReceiptHandle}"
+      }
+     ]
+    }
+   },
+   {
+    "op": "DeleteMessage",
+    "params": {
+     "QueueUrl": "${0.QueueUrl}",
+     "ReceiptHandle": "${6.Messages.0.ReceiptHandle}"
+    }
+   },
+   {
+    "op": "DeleteMessageBatch",
+    "params": {
+     "QueueUrl": "${0.QueueUrl}",
+     "Entries": [
+      {
+       "Id": "already_del",
+       "ReceiptHandle": "${6.Messages.0.ReceiptHandle}"
+      },
+      {
+       "Id": "bad2",
+       "ReceiptHandle": "invalid-handle-2"
+      }
+     ]
+    }
+   }
+  ]
+ },
+ {
+  "name": "batch_visibility_validation_and_invalid_timeouts",
+  "service": "sqs",
+  "resources": {
+   "q1": "queue"
+  },
+  "expect": "ChangeMessageVisibilityBatch rejects empty, 11 entries, duplicate Ids, and invalid Ids at batch level, and tests out-of-range VisibilityTimeout (-1 and 43201) mixed with a valid entry.",
+  "steps": [
+   {
+    "op": "CreateQueue",
+    "params": {
+     "QueueName": "${q1}"
+    }
+   },
+   {
+    "op": "SendMessage",
+    "params": {
+     "QueueUrl": "${0.QueueUrl}",
+     "MessageBody": "m1"
+    }
+   },
+   {
+    "op": "ReceiveMessage",
+    "params": {
+     "QueueUrl": "${0.QueueUrl}",
+     "VisibilityTimeout": 30,
+     "WaitTimeSeconds": 3
+    }
+   },
+   {
+    "op": "SendMessage",
+    "params": {
+     "QueueUrl": "${0.QueueUrl}",
+     "MessageBody": "m2"
+    }
+   },
+   {
+    "op": "ReceiveMessage",
+    "params": {
+     "QueueUrl": "${0.QueueUrl}",
+     "VisibilityTimeout": 30,
+     "WaitTimeSeconds": 3
+    }
+   },
+   {
+    "op": "ChangeMessageVisibilityBatch",
+    "params": {
+     "QueueUrl": "${0.QueueUrl}",
+     "Entries": []
+    }
+   },
+   {
+    "op": "ChangeMessageVisibilityBatch",
+    "params": {
+     "QueueUrl": "${0.QueueUrl}",
+     "Entries": [
+      {
+       "Id": "v1",
+       "ReceiptHandle": "h1",
+       "VisibilityTimeout": 10
+      },
+      {
+       "Id": "v2",
+       "ReceiptHandle": "h2",
+       "VisibilityTimeout": 10
+      },
+      {
+       "Id": "v3",
+       "ReceiptHandle": "h3",
+       "VisibilityTimeout": 10
+      },
+      {
+       "Id": "v4",
+       "ReceiptHandle": "h4",
+       "VisibilityTimeout": 10
+      },
+      {
+       "Id": "v5",
+       "ReceiptHandle": "h5",
+       "VisibilityTimeout": 10
+      },
+      {
+       "Id": "v6",
+       "ReceiptHandle": "h6",
+       "VisibilityTimeout": 10
+      },
+      {
+       "Id": "v7",
+       "ReceiptHandle": "h7",
+       "VisibilityTimeout": 10
+      },
+      {
+       "Id": "v8",
+       "ReceiptHandle": "h8",
+       "VisibilityTimeout": 10
+      },
+      {
+       "Id": "v9",
+       "ReceiptHandle": "h9",
+       "VisibilityTimeout": 10
+      },
+      {
+       "Id": "v10",
+       "ReceiptHandle": "h10",
+       "VisibilityTimeout": 10
+      },
+      {
+       "Id": "v11",
+       "ReceiptHandle": "h11",
+       "VisibilityTimeout": 10
+      }
+     ]
+    }
+   },
+   {
+    "op": "ChangeMessageVisibilityBatch",
+    "params": {
+     "QueueUrl": "${0.QueueUrl}",
+     "Entries": [
+      {
+       "Id": "dup",
+       "ReceiptHandle": "${2.Messages.0.ReceiptHandle}",
+       "VisibilityTimeout": 10
+      },
+      {
+       "Id": "dup",
+       "ReceiptHandle": "${4.Messages.0.ReceiptHandle}",
+       "VisibilityTimeout": 10
+      }
+     ]
+    }
+   },
+   {
+    "op": "ChangeMessageVisibilityBatch",
+    "params": {
+     "QueueUrl": "${0.QueueUrl}",
+     "Entries": [
+      {
+       "Id": "bad.id",
+       "ReceiptHandle": "${2.Messages.0.ReceiptHandle}",
+       "VisibilityTimeout": 10
+      }
+     ]
+    }
+   },
+   {
+    "op": "ChangeMessageVisibilityBatch",
+    "params": {
+     "QueueUrl": "${0.QueueUrl}",
+     "Entries": [
+      {
+       "Id": "ok1",
+       "ReceiptHandle": "${2.Messages.0.ReceiptHandle}",
+       "VisibilityTimeout": 20
+      },
+      {
+       "Id": "neg",
+       "ReceiptHandle": "${4.Messages.0.ReceiptHandle}",
+       "VisibilityTimeout": -1
+      }
+     ]
+    }
+   },
+   {
+    "op": "ChangeMessageVisibilityBatch",
+    "params": {
+     "QueueUrl": "${0.QueueUrl}",
+     "Entries": [
+      {
+       "Id": "ok2",
+       "ReceiptHandle": "${2.Messages.0.ReceiptHandle}",
+       "VisibilityTimeout": 25
+      },
+      {
+       "Id": "over",
+       "ReceiptHandle": "${4.Messages.0.ReceiptHandle}",
+       "VisibilityTimeout": 43201
+      }
+     ]
+    }
+   }
+  ]
+ },
+ {
+  "name": "batch_visibility_mixed_same_and_deleted_handles",
+  "service": "sqs",
+  "resources": {
+   "q1": "queue"
+  },
+  "expect": "ChangeMessageVisibilityBatch reports partial Failed for invalid or already-deleted handles while valid entries succeed, and exposes duplicate-handle ordering when the same handle appears twice.",
+  "steps": [
+   {
+    "op": "CreateQueue",
+    "params": {
+     "QueueName": "${q1}"
+    }
+   },
+   {
+    "op": "SendMessage",
+    "params": {
+     "QueueUrl": "${0.QueueUrl}",
+     "MessageBody": "m1"
+    }
+   },
+   {
+    "op": "ReceiveMessage",
+    "params": {
+     "QueueUrl": "${0.QueueUrl}",
+     "VisibilityTimeout": 30,
+     "WaitTimeSeconds": 3
+    }
+   },
+   {
+    "op": "SendMessage",
+    "params": {
+     "QueueUrl": "${0.QueueUrl}",
+     "MessageBody": "m2"
+    }
+   },
+   {
+    "op": "ReceiveMessage",
+    "params": {
+     "QueueUrl": "${0.QueueUrl}",
+     "VisibilityTimeout": 30,
+     "WaitTimeSeconds": 3
+    }
+   },
+   {
+    "op": "SendMessage",
+    "params": {
+     "QueueUrl": "${0.QueueUrl}",
+     "MessageBody": "m3"
+    }
+   },
+   {
+    "op": "ReceiveMessage",
+    "params": {
+     "QueueUrl": "${0.QueueUrl}",
+     "VisibilityTimeout": 30,
+     "WaitTimeSeconds": 3
+    }
+   },
+   {
+    "op": "ChangeMessageVisibilityBatch",
+    "params": {
+     "QueueUrl": "${0.QueueUrl}",
+     "Entries": [
+      {
+       "Id": "ok",
+       "ReceiptHandle": "${2.Messages.0.ReceiptHandle}",
+       "VisibilityTimeout": 20
+      },
+      {
+       "Id": "bad",
+       "ReceiptHandle": "invalid-handle-xyz",
+       "VisibilityTimeout": 20
+      }
+     ]
+    }
+   },
+   {
+    "op": "ChangeMessageVisibilityBatch",
+    "params": {
+     "QueueUrl": "${0.QueueUrl}",
+     "Entries": [
+      {
+       "Id": "s1",
+       "ReceiptHandle": "${4.Messages.0.ReceiptHandle}",
+       "VisibilityTimeout": 30
+      },
+      {
+       "Id": "s2",
+       "ReceiptHandle": "${4.Messages.0.ReceiptHandle}",
+       "VisibilityTimeout": 0
+      }
+     ]
+    }
+   },
+   {
+    "op": "DeleteMessage",
+    "params": {
+     "QueueUrl": "${0.QueueUrl}",
+     "ReceiptHandle": "${6.Messages.0.ReceiptHandle}"
+    }
+   },
+   {
+    "op": "ChangeMessageVisibilityBatch",
+    "params": {
+     "QueueUrl": "${0.QueueUrl}",
+     "Entries": [
+      {
+       "Id": "ok2",
+       "ReceiptHandle": "${2.Messages.0.ReceiptHandle}",
+       "VisibilityTimeout": 15
+      },
+      {
+       "Id": "deleted_h",
+       "ReceiptHandle": "${6.Messages.0.ReceiptHandle}",
+       "VisibilityTimeout": 15
+      }
+     ]
+    }
+   }
+  ]
+ },
+ {
+  "name": "missing_queue_get_queue_url_standard_and_fifo",
+  "service": "sqs",
+  "resources": {
+   "q1": "queue",
+   "q2": "queue",
+   "q3": "fifo"
+  },
+  "expect": "GetQueueUrl on declared but never created standard and FIFO queues must fail with QueueDoesNotExist while the created queue succeeds.",
+  "steps": [
+   {
+    "op": "CreateQueue",
+    "params": {
+     "QueueName": "${q1}"
+    }
+   },
+   {
+    "op": "GetQueueUrl",
+    "params": {
+     "QueueName": "${q2}"
+    }
+   },
+   {
+    "op": "GetQueueUrl",
+    "params": {
+     "QueueName": "${q3}"
+    }
+   },
+   {
+    "op": "GetQueueUrl",
+    "params": {
+     "QueueName": "${q1}"
+    }
+   }
+  ]
+ }
+]
