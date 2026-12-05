@@ -1,0 +1,1207 @@
+[
+ {
+  "name": "message_move_task_from_dead_letter_queue",
+  "service": "sqs",
+  "steps": [
+   {
+    "op": "CreateQueue",
+    "ok": true,
+    "status": 200,
+    "response": {
+     "QueueUrl": "<endpoint>/<account>/${q1}"
+    }
+   },
+   {
+    "op": "CreateQueue",
+    "ok": true,
+    "status": 200,
+    "response": {
+     "QueueUrl": "<endpoint>/<account>/${q2}"
+    }
+   },
+   {
+    "op": "GetQueueAttributes",
+    "ok": true,
+    "status": 200,
+    "response": {
+     "Attributes": {
+      "QueueArn": "arn:aws:sqs:ap-southeast-1:<account>:${q1}"
+     }
+    }
+   },
+   {
+    "op": "GetQueueAttributes",
+    "ok": true,
+    "status": 200,
+    "response": {
+     "Attributes": {
+      "QueueArn": "arn:aws:sqs:ap-southeast-1:<account>:${q2}"
+     }
+    }
+   },
+   {
+    "op": "SetQueueAttributes",
+    "ok": true,
+    "status": 200,
+    "response": {}
+   },
+   {
+    "op": "SendMessage",
+    "ok": true,
+    "status": 200,
+    "response": {
+     "MD5OfMessageBody": "ae7be26cdaa742ca148068d5ac90eaca",
+     "MessageId": "<MessageId#1>"
+    }
+   },
+   {
+    "op": "SendMessage",
+    "ok": true,
+    "status": 200,
+    "response": {
+     "MD5OfMessageBody": "aaf2f89992379705dac844c0a2a1d45f",
+     "MessageId": "<MessageId#2>"
+    }
+   },
+   {
+    "op": "ReceiveMessage",
+    "ok": true,
+    "status": 200,
+    "response": {
+     "Messages": [
+      {
+       "MessageId": "<MessageId#1>",
+       "ReceiptHandle": "<ReceiptHandle#3>",
+       "MD5OfBody": "ae7be26cdaa742ca148068d5ac90eaca",
+       "Body": "m1"
+      },
+      {
+       "MessageId": "<MessageId#2>",
+       "ReceiptHandle": "<ReceiptHandle#4>",
+       "MD5OfBody": "aaf2f89992379705dac844c0a2a1d45f",
+       "Body": "m2"
+      }
+     ]
+    }
+   },
+   {
+    "wait": 2.0
+   },
+   {
+    "op": "ReceiveMessage",
+    "ok": true,
+    "status": 200,
+    "response": {}
+   },
+   {
+    "op": "ReceiveMessage",
+    "ok": true,
+    "status": 200,
+    "response": {
+     "Messages": [
+      {
+       "MessageId": "<MessageId#1>",
+       "ReceiptHandle": "<ReceiptHandle#5>",
+       "MD5OfBody": "ae7be26cdaa742ca148068d5ac90eaca",
+       "Body": "m1",
+       "Attributes": {
+        "SenderId": "<sender>",
+        "ApproximateFirstReceiveTimestamp": "<time>",
+        "ApproximateReceiveCount": "2",
+        "SentTimestamp": "<time>",
+        "DeadLetterQueueSourceArn": "arn:aws:sqs:ap-southeast-1:<account>:${q2}"
+       }
+      },
+      {
+       "MessageId": "<MessageId#1>",
+       "ReceiptHandle": "<ReceiptHandle#6>",
+       "MD5OfBody": "ae7be26cdaa742ca148068d5ac90eaca",
+       "Body": "m1",
+       "Attributes": {
+        "SenderId": "<sender>",
+        "ApproximateFirstReceiveTimestamp": "<time>",
+        "ApproximateReceiveCount": "3",
+        "SentTimestamp": "<time>",
+        "DeadLetterQueueSourceArn": "arn:aws:sqs:ap-southeast-1:<account>:${q2}"
+       }
+      },
+      {
+       "MessageId": "<MessageId#1>",
+       "ReceiptHandle": "<ReceiptHandle#7>",
+       "MD5OfBody": "ae7be26cdaa742ca148068d5ac90eaca",
+       "Body": "m1",
+       "Attributes": {
+        "SenderId": "<sender>",
+        "ApproximateFirstReceiveTimestamp": "<time>",
+        "ApproximateReceiveCount": "4",
+        "SentTimestamp": "<time>",
+        "DeadLetterQueueSourceArn": "arn:aws:sqs:ap-southeast-1:<account>:${q2}"
+       }
+      },
+      {
+       "MessageId": "<MessageId#1>",
+       "ReceiptHandle": "<ReceiptHandle#8>",
+       "MD5OfBody": "ae7be26cdaa742ca148068d5ac90eaca",
+       "Body": "m1",
+       "Attributes": {
+        "SenderId": "<sender>",
+        "ApproximateFirstReceiveTimestamp": "<time>",
+        "ApproximateReceiveCount": "5",
+        "SentTimestamp": "<time>",
+        "DeadLetterQueueSourceArn": "arn:aws:sqs:ap-southeast-1:<account>:${q2}"
+       }
+      },
+      {
+       "MessageId": "<MessageId#1>",
+       "ReceiptHandle": "<ReceiptHandle#9>",
+       "MD5OfBody": "ae7be26cdaa742ca148068d5ac90eaca",
+       "Body": "m1",
+       "Attributes": {
+        "SenderId": "<sender>",
+        "ApproximateFirstReceiveTimestamp": "<time>",
+        "ApproximateReceiveCount": "6",
+        "SentTimestamp": "<time>",
+        "DeadLetterQueueSourceArn": "arn:aws:sqs:ap-southeast-1:<account>:${q2}"
+       }
+      },
+      {
+       "MessageId": "<MessageId#1>",
+       "ReceiptHandle": "<ReceiptHandle#10>",
+       "MD5OfBody": "ae7be26cdaa742ca148068d5ac90eaca",
+       "Body": "m1",
+       "Attributes": {
+        "SenderId": "<sender>",
+        "ApproximateFirstReceiveTimestamp": "<time>",
+        "ApproximateReceiveCount": "7",
+        "SentTimestamp": "<time>",
+        "DeadLetterQueueSourceArn": "arn:aws:sqs:ap-southeast-1:<account>:${q2}"
+       }
+      },
+      {
+       "MessageId": "<MessageId#1>",
+       "ReceiptHandle": "<ReceiptHandle#11>",
+       "MD5OfBody": "ae7be26cdaa742ca148068d5ac90eaca",
+       "Body": "m1",
+       "Attributes": {
+        "SenderId": "<sender>",
+        "ApproximateFirstReceiveTimestamp": "<time>",
+        "ApproximateReceiveCount": "8",
+        "SentTimestamp": "<time>",
+        "DeadLetterQueueSourceArn": "arn:aws:sqs:ap-southeast-1:<account>:${q2}"
+       }
+      },
+      {
+       "MessageId": "<MessageId#1>",
+       "ReceiptHandle": "<ReceiptHandle#12>",
+       "MD5OfBody": "ae7be26cdaa742ca148068d5ac90eaca",
+       "Body": "m1",
+       "Attributes": {
+        "SenderId": "<sender>",
+        "ApproximateFirstReceiveTimestamp": "<time>",
+        "ApproximateReceiveCount": "9",
+        "SentTimestamp": "<time>",
+        "DeadLetterQueueSourceArn": "arn:aws:sqs:ap-southeast-1:<account>:${q2}"
+       }
+      },
+      {
+       "MessageId": "<MessageId#1>",
+       "ReceiptHandle": "<ReceiptHandle#13>",
+       "MD5OfBody": "ae7be26cdaa742ca148068d5ac90eaca",
+       "Body": "m1",
+       "Attributes": {
+        "SenderId": "<sender>",
+        "ApproximateFirstReceiveTimestamp": "<time>",
+        "ApproximateReceiveCount": "10",
+        "SentTimestamp": "<time>",
+        "DeadLetterQueueSourceArn": "arn:aws:sqs:ap-southeast-1:<account>:${q2}"
+       }
+      },
+      {
+       "MessageId": "<MessageId#1>",
+       "ReceiptHandle": "<ReceiptHandle#14>",
+       "MD5OfBody": "ae7be26cdaa742ca148068d5ac90eaca",
+       "Body": "m1",
+       "Attributes": {
+        "SenderId": "<sender>",
+        "ApproximateFirstReceiveTimestamp": "<time>",
+        "ApproximateReceiveCount": "11",
+        "SentTimestamp": "<time>",
+        "DeadLetterQueueSourceArn": "arn:aws:sqs:ap-southeast-1:<account>:${q2}"
+       }
+      }
+     ]
+    }
+   },
+   {
+    "op": "StartMessageMoveTask",
+    "ok": false,
+    "status": 400,
+    "error": {
+     "Code": "InvalidParameterValue",
+     "Message": "Source queue must be configured as a Dead Letter Queue."
+    }
+   },
+   {
+    "op": "StartMessageMoveTask",
+    "ok": false,
+    "status": 400,
+    "error": {
+     "Code": "InvalidParameterValue",
+     "Message": "Value for parameter MaxNumberOfMessagesPerSecond is invalid. Reason: You must enter a number that's between 1 and 500."
+    }
+   },
+   {
+    "op": "StartMessageMoveTask",
+    "ok": true,
+    "status": 200,
+    "response": {
+     "TaskHandle": "<TaskHandle#1>"
+    }
+   },
+   {
+    "op": "StartMessageMoveTask",
+    "ok": false,
+    "status": 400,
+    "error": {
+     "Code": "InvalidParameterValue",
+     "Message": "There is already a task running. Only one active task is allowed for a source queue arn at a given time."
+    }
+   },
+   {
+    "wait": 8.0
+   },
+   {
+    "op": "ListMessageMoveTasks",
+    "ok": true,
+    "status": 200,
+    "response": {
+     "Results": [
+      {
+       "Status": "COMPLETED",
+       "SourceArn": "arn:aws:sqs:ap-southeast-1:<account>:${q1}",
+       "DestinationArn": "arn:aws:sqs:ap-southeast-1:<account>:${q2}",
+       "MaxNumberOfMessagesPerSecond": 10,
+       "ApproximateNumberOfMessagesMoved": 2,
+       "ApproximateNumberOfMessagesToMove": 2,
+       "StartedTimestamp": "<time>"
+      }
+     ]
+    }
+   },
+   {
+    "op": "ListMessageMoveTasks",
+    "ok": false,
+    "status": 400,
+    "error": {
+     "Code": "InvalidParameterValue",
+     "Message": "Value for parameter MaxResults is invalid. Reason: You must enter a number that's between 1 and 10."
+    }
+   },
+   {
+    "op": "ListMessageMoveTasks",
+    "ok": true,
+    "status": 200,
+    "response": {}
+   },
+   {
+    "op": "ReceiveMessage",
+    "ok": true,
+    "status": 200,
+    "response": {
+     "Messages": [
+      {
+       "MessageId": "<MessageId#15>",
+       "ReceiptHandle": "<ReceiptHandle#16>",
+       "MD5OfBody": "ae7be26cdaa742ca148068d5ac90eaca",
+       "Body": "m1"
+      }
+     ]
+    }
+   },
+   {
+    "op": "CancelMessageMoveTask",
+    "ok": false,
+    "status": 400,
+    "error": {
+     "Code": "InvalidParameterValue",
+     "Message": "Only active tasks can be cancelled."
+    }
+   },
+   {
+    "op": "CancelMessageMoveTask",
+    "ok": false,
+    "status": 400,
+    "error": {
+     "Code": "InvalidParameterValue",
+     "Message": "Value for parameter TaskHandle is invalid."
+    }
+   },
+   {
+    "op": "GetQueueAttributes",
+    "ok": true,
+    "status": 200,
+    "response": {
+     "Attributes": {
+      "ApproximateNumberOfMessages": "1"
+     }
+    }
+   }
+  ]
+ },
+ {
+  "name": "retention_expiry_and_fair_queue_groups",
+  "service": "sqs",
+  "steps": [
+   {
+    "op": "CreateQueue",
+    "ok": true,
+    "status": 200,
+    "response": {
+     "QueueUrl": "<endpoint>/<account>/${q1}"
+    }
+   },
+   {
+    "op": "SendMessage",
+    "ok": true,
+    "status": 200,
+    "response": {
+     "MD5OfMessageBody": "149603e6c03516362a8da23f624db945",
+     "MessageId": "<MessageId#1>"
+    }
+   },
+   {
+    "wait": 62.0
+   },
+   {
+    "op": "ReceiveMessage",
+    "ok": true,
+    "status": 200,
+    "response": {}
+   },
+   {
+    "op": "SetQueueAttributes",
+    "ok": false,
+    "status": 400,
+    "error": {
+     "Code": "InvalidAttributeValue",
+     "Message": "Invalid value for the parameter MessageRetentionPeriod."
+    }
+   },
+   {
+    "op": "SetQueueAttributes",
+    "ok": false,
+    "status": 400,
+    "error": {
+     "Code": "InvalidAttributeValue",
+     "Message": "Invalid value for the parameter MessageRetentionPeriod."
+    }
+   },
+   {
+    "op": "SendMessage",
+    "ok": true,
+    "status": 200,
+    "response": {
+     "MD5OfMessageBody": "39306192204262ad0b88470c636a75dd",
+     "MessageId": "<MessageId#2>"
+    }
+   },
+   {
+    "op": "SendMessage",
+    "ok": false,
+    "status": 400,
+    "error": {
+     "Code": "InvalidParameterValue",
+     "Message": "Value d1 for parameter MessageDeduplicationId is invalid. Reason: The request include parameter that is not valid for this queue type."
+    }
+   },
+   {
+    "op": "ReceiveMessage",
+    "ok": true,
+    "status": 200,
+    "response": {
+     "Messages": [
+      {
+       "MessageId": "<MessageId#2>",
+       "ReceiptHandle": "<ReceiptHandle#3>",
+       "MD5OfBody": "39306192204262ad0b88470c636a75dd",
+       "Body": "grouped",
+       "Attributes": {
+        "MessageGroupId": "tenant-a"
+       }
+      }
+     ]
+    }
+   },
+   {
+    "op": "SendMessageBatch",
+    "ok": true,
+    "status": 200,
+    "response": {
+     "Successful": [
+      {
+       "Id": "a",
+       "MessageId": "<MessageId#4>",
+       "MD5OfMessageBody": "9dd4e461268c8034f5c8564e155c67a6"
+      }
+     ]
+    }
+   }
+  ]
+ },
+ {
+  "name": "message_content_and_attribute_rules",
+  "service": "sqs",
+  "steps": [
+   {
+    "op": "CreateQueue",
+    "ok": true,
+    "status": 200,
+    "response": {
+     "QueueUrl": "<endpoint>/<account>/${q1}"
+    }
+   },
+   {
+    "op": "SendMessage",
+    "ok": false,
+    "status": 400,
+    "error": {
+     "Code": "InvalidMessageContents",
+     "Message": "Invalid binary character '#x0' was found in the message body, the set of allowed characters is #x9 | #xA | #xD | [#x20-#xD7FF] | [#xE000-#xFFFD] | [#x10000-#x10FFFF]."
+    }
+   },
+   {
+    "op": "SendMessage",
+    "ok": false,
+    "status": 400,
+    "error": {
+     "Code": "InvalidMessageContents",
+     "Message": "Invalid binary character '#x1B' was found in the message body, the set of allowed characters is #x9 | #xA | #xD | [#x20-#xD7FF] | [#xE000-#xFFFD] | [#x10000-#x10FFFF]."
+    }
+   },
+   {
+    "op": "SendMessage",
+    "ok": true,
+    "status": 200,
+    "response": {
+     "MD5OfMessageBody": "b5ed5cca8458019bdc72cbef37fc88ef",
+     "MessageId": "<MessageId#1>"
+    }
+   },
+   {
+    "op": "SendMessage",
+    "ok": true,
+    "status": 200,
+    "response": {
+     "MD5OfMessageBody": "8d74191df8bb64c7aef9b423caca0fc0",
+     "MessageId": "<MessageId#2>"
+    }
+   },
+   {
+    "op": "SendMessage",
+    "ok": true,
+    "status": 200,
+    "response": {
+     "MD5OfMessageBody": "937948e47e1dfa66901634dea84a7092",
+     "MessageId": "<MessageId#3>"
+    }
+   },
+   {
+    "op": "SendMessage",
+    "ok": false,
+    "status": 400,
+    "error": {
+     "Code": "InvalidParameterValue",
+     "Message": "You can't use message attribute names beginning with 'AWS.' or 'Amazon'. These strings are reserved for internal use."
+    }
+   },
+   {
+    "op": "SendMessage",
+    "ok": false,
+    "status": 400,
+    "error": {
+     "Code": "InvalidParameterValue",
+     "Message": "You can't use message attribute names beginning with 'AWS.' or 'Amazon'. These strings are reserved for internal use."
+    }
+   },
+   {
+    "op": "SendMessage",
+    "ok": false,
+    "status": 400,
+    "error": {
+     "Code": "InvalidParameterValue",
+     "Message": "Message (user) attribute 'empty' must contain a non-empty value of type 'String'."
+    }
+   },
+   {
+    "op": "SendMessage",
+    "ok": false,
+    "status": 400,
+    "error": {
+     "Code": "InvalidParameterValue",
+     "Message": "Number of message attributes [11] exceeds the allowed maximum [10]."
+    }
+   },
+   {
+    "op": "SendMessage",
+    "ok": false,
+    "status": 400,
+    "error": {
+     "Code": "InvalidParameterValue",
+     "Message": "Message (user) attribute 'n' number value [1e400] must be between 10^-128 and 10^126."
+    }
+   },
+   {
+    "op": "SendMessage",
+    "ok": true,
+    "status": 200,
+    "response": {
+     "MD5OfMessageBody": "9dd4e461268c8034f5c8564e155c67a6",
+     "MD5OfMessageAttributes": "04d4b39e38cb2fb3f981202bbd194118",
+     "MessageId": "<MessageId#4>"
+    }
+   },
+   {
+    "op": "SendMessage",
+    "ok": true,
+    "status": 200,
+    "response": {
+     "MD5OfMessageBody": "9dd4e461268c8034f5c8564e155c67a6",
+     "MD5OfMessageAttributes": "4c44a6ce8b10efa870ae5af13fa85b3e",
+     "MessageId": "<MessageId#5>"
+    }
+   },
+   {
+    "op": "ReceiveMessage",
+    "ok": true,
+    "status": 200,
+    "response": {
+     "Messages": [
+      {
+       "MessageId": "<MessageId#1>",
+       "ReceiptHandle": "<ReceiptHandle#6>",
+       "MD5OfBody": "b5ed5cca8458019bdc72cbef37fc88ef",
+       "Body": "tab\tline\nok"
+      },
+      {
+       "MessageId": "<MessageId#1>",
+       "ReceiptHandle": "<ReceiptHandle#7>",
+       "MD5OfBody": "b5ed5cca8458019bdc72cbef37fc88ef",
+       "Body": "tab\tline\nok"
+      },
+      {
+       "MessageId": "<MessageId#1>",
+       "ReceiptHandle": "<ReceiptHandle#8>",
+       "MD5OfBody": "b5ed5cca8458019bdc72cbef37fc88ef",
+       "Body": "tab\tline\nok"
+      },
+      {
+       "MessageId": "<MessageId#1>",
+       "ReceiptHandle": "<ReceiptHandle#9>",
+       "MD5OfBody": "b5ed5cca8458019bdc72cbef37fc88ef",
+       "Body": "tab\tline\nok"
+      },
+      {
+       "MessageId": "<MessageId#1>",
+       "ReceiptHandle": "<ReceiptHandle#10>",
+       "MD5OfBody": "b5ed5cca8458019bdc72cbef37fc88ef",
+       "Body": "tab\tline\nok"
+      },
+      {
+       "MessageId": "<MessageId#1>",
+       "ReceiptHandle": "<ReceiptHandle#11>",
+       "MD5OfBody": "b5ed5cca8458019bdc72cbef37fc88ef",
+       "Body": "tab\tline\nok"
+      },
+      {
+       "MessageId": "<MessageId#1>",
+       "ReceiptHandle": "<ReceiptHandle#12>",
+       "MD5OfBody": "b5ed5cca8458019bdc72cbef37fc88ef",
+       "Body": "tab\tline\nok"
+      },
+      {
+       "MessageId": "<MessageId#1>",
+       "ReceiptHandle": "<ReceiptHandle#13>",
+       "MD5OfBody": "b5ed5cca8458019bdc72cbef37fc88ef",
+       "Body": "tab\tline\nok"
+      },
+      {
+       "MessageId": "<MessageId#1>",
+       "ReceiptHandle": "<ReceiptHandle#14>",
+       "MD5OfBody": "b5ed5cca8458019bdc72cbef37fc88ef",
+       "Body": "tab\tline\nok"
+      },
+      {
+       "MessageId": "<MessageId#1>",
+       "ReceiptHandle": "<ReceiptHandle#15>",
+       "MD5OfBody": "b5ed5cca8458019bdc72cbef37fc88ef",
+       "Body": "tab\tline\nok"
+      }
+     ]
+    }
+   },
+   {
+    "op": "ReceiveMessage",
+    "ok": true,
+    "status": 200,
+    "response": {
+     "Messages": [
+      {
+       "MessageId": "<MessageId#1>",
+       "ReceiptHandle": "<ReceiptHandle#16>",
+       "MD5OfBody": "b5ed5cca8458019bdc72cbef37fc88ef",
+       "Body": "tab\tline\nok"
+      },
+      {
+       "MessageId": "<MessageId#1>",
+       "ReceiptHandle": "<ReceiptHandle#17>",
+       "MD5OfBody": "b5ed5cca8458019bdc72cbef37fc88ef",
+       "Body": "tab\tline\nok"
+      },
+      {
+       "MessageId": "<MessageId#1>",
+       "ReceiptHandle": "<ReceiptHandle#18>",
+       "MD5OfBody": "b5ed5cca8458019bdc72cbef37fc88ef",
+       "Body": "tab\tline\nok"
+      },
+      {
+       "MessageId": "<MessageId#1>",
+       "ReceiptHandle": "<ReceiptHandle#19>",
+       "MD5OfBody": "b5ed5cca8458019bdc72cbef37fc88ef",
+       "Body": "tab\tline\nok"
+      },
+      {
+       "MessageId": "<MessageId#1>",
+       "ReceiptHandle": "<ReceiptHandle#20>",
+       "MD5OfBody": "b5ed5cca8458019bdc72cbef37fc88ef",
+       "Body": "tab\tline\nok"
+      },
+      {
+       "MessageId": "<MessageId#1>",
+       "ReceiptHandle": "<ReceiptHandle#21>",
+       "MD5OfBody": "b5ed5cca8458019bdc72cbef37fc88ef",
+       "Body": "tab\tline\nok"
+      },
+      {
+       "MessageId": "<MessageId#1>",
+       "ReceiptHandle": "<ReceiptHandle#22>",
+       "MD5OfBody": "b5ed5cca8458019bdc72cbef37fc88ef",
+       "Body": "tab\tline\nok"
+      },
+      {
+       "MessageId": "<MessageId#1>",
+       "ReceiptHandle": "<ReceiptHandle#23>",
+       "MD5OfBody": "b5ed5cca8458019bdc72cbef37fc88ef",
+       "Body": "tab\tline\nok"
+      },
+      {
+       "MessageId": "<MessageId#1>",
+       "ReceiptHandle": "<ReceiptHandle#24>",
+       "MD5OfBody": "b5ed5cca8458019bdc72cbef37fc88ef",
+       "Body": "tab\tline\nok"
+      },
+      {
+       "MessageId": "<MessageId#1>",
+       "ReceiptHandle": "<ReceiptHandle#25>",
+       "MD5OfBody": "b5ed5cca8458019bdc72cbef37fc88ef",
+       "Body": "tab\tline\nok"
+      }
+     ]
+    }
+   },
+   {
+    "op": "ReceiveMessage",
+    "ok": true,
+    "status": 200,
+    "response": {
+     "Messages": [
+      {
+       "MessageId": "<MessageId#1>",
+       "ReceiptHandle": "<ReceiptHandle#26>",
+       "MD5OfBody": "b5ed5cca8458019bdc72cbef37fc88ef",
+       "Body": "tab\tline\nok"
+      },
+      {
+       "MessageId": "<MessageId#1>",
+       "ReceiptHandle": "<ReceiptHandle#27>",
+       "MD5OfBody": "b5ed5cca8458019bdc72cbef37fc88ef",
+       "Body": "tab\tline\nok"
+      },
+      {
+       "MessageId": "<MessageId#1>",
+       "ReceiptHandle": "<ReceiptHandle#28>",
+       "MD5OfBody": "b5ed5cca8458019bdc72cbef37fc88ef",
+       "Body": "tab\tline\nok"
+      },
+      {
+       "MessageId": "<MessageId#1>",
+       "ReceiptHandle": "<ReceiptHandle#29>",
+       "MD5OfBody": "b5ed5cca8458019bdc72cbef37fc88ef",
+       "Body": "tab\tline\nok"
+      },
+      {
+       "MessageId": "<MessageId#1>",
+       "ReceiptHandle": "<ReceiptHandle#30>",
+       "MD5OfBody": "b5ed5cca8458019bdc72cbef37fc88ef",
+       "Body": "tab\tline\nok"
+      },
+      {
+       "MessageId": "<MessageId#1>",
+       "ReceiptHandle": "<ReceiptHandle#31>",
+       "MD5OfBody": "b5ed5cca8458019bdc72cbef37fc88ef",
+       "Body": "tab\tline\nok"
+      },
+      {
+       "MessageId": "<MessageId#1>",
+       "ReceiptHandle": "<ReceiptHandle#32>",
+       "MD5OfBody": "b5ed5cca8458019bdc72cbef37fc88ef",
+       "Body": "tab\tline\nok"
+      },
+      {
+       "MessageId": "<MessageId#1>",
+       "ReceiptHandle": "<ReceiptHandle#33>",
+       "MD5OfBody": "b5ed5cca8458019bdc72cbef37fc88ef",
+       "Body": "tab\tline\nok"
+      },
+      {
+       "MessageId": "<MessageId#1>",
+       "ReceiptHandle": "<ReceiptHandle#34>",
+       "MD5OfBody": "b5ed5cca8458019bdc72cbef37fc88ef",
+       "Body": "tab\tline\nok"
+      },
+      {
+       "MessageId": "<MessageId#1>",
+       "ReceiptHandle": "<ReceiptHandle#35>",
+       "MD5OfBody": "b5ed5cca8458019bdc72cbef37fc88ef",
+       "Body": "tab\tline\nok"
+      }
+     ]
+    }
+   },
+   {
+    "op": "ReceiveMessage",
+    "ok": true,
+    "status": 200,
+    "response": {
+     "Messages": [
+      {
+       "MessageId": "<MessageId#3>",
+       "ReceiptHandle": "<ReceiptHandle#36>",
+       "MD5OfBody": "937948e47e1dfa66901634dea84a7092",
+       "Body": "😀 emoji"
+      },
+      {
+       "MessageId": "<MessageId#3>",
+       "ReceiptHandle": "<ReceiptHandle#37>",
+       "MD5OfBody": "937948e47e1dfa66901634dea84a7092",
+       "Body": "😀 emoji"
+      },
+      {
+       "MessageId": "<MessageId#3>",
+       "ReceiptHandle": "<ReceiptHandle#38>",
+       "MD5OfBody": "937948e47e1dfa66901634dea84a7092",
+       "Body": "😀 emoji"
+      },
+      {
+       "MessageId": "<MessageId#3>",
+       "ReceiptHandle": "<ReceiptHandle#39>",
+       "MD5OfBody": "937948e47e1dfa66901634dea84a7092",
+       "Body": "😀 emoji"
+      },
+      {
+       "MessageId": "<MessageId#3>",
+       "ReceiptHandle": "<ReceiptHandle#40>",
+       "MD5OfBody": "937948e47e1dfa66901634dea84a7092",
+       "Body": "😀 emoji"
+      },
+      {
+       "MessageId": "<MessageId#3>",
+       "ReceiptHandle": "<ReceiptHandle#41>",
+       "MD5OfBody": "937948e47e1dfa66901634dea84a7092",
+       "Body": "😀 emoji"
+      },
+      {
+       "MessageId": "<MessageId#3>",
+       "ReceiptHandle": "<ReceiptHandle#42>",
+       "MD5OfBody": "937948e47e1dfa66901634dea84a7092",
+       "Body": "😀 emoji"
+      },
+      {
+       "MessageId": "<MessageId#3>",
+       "ReceiptHandle": "<ReceiptHandle#43>",
+       "MD5OfBody": "937948e47e1dfa66901634dea84a7092",
+       "Body": "😀 emoji"
+      },
+      {
+       "MessageId": "<MessageId#3>",
+       "ReceiptHandle": "<ReceiptHandle#44>",
+       "MD5OfBody": "937948e47e1dfa66901634dea84a7092",
+       "Body": "😀 emoji"
+      },
+      {
+       "MessageId": "<MessageId#3>",
+       "ReceiptHandle": "<ReceiptHandle#45>",
+       "MD5OfBody": "937948e47e1dfa66901634dea84a7092",
+       "Body": "😀 emoji"
+      }
+     ]
+    }
+   },
+   {
+    "op": "SendMessage",
+    "ok": false,
+    "status": 400,
+    "error": {
+     "Code": "InvalidParameterValue",
+     "Message": "One or more parameters are invalid. Reason: Message must be shorter than 1048576 bytes."
+    }
+   },
+   {
+    "op": "SendMessage",
+    "ok": false,
+    "status": 400,
+    "error": {
+     "Code": "InvalidParameterValue",
+     "Message": "One or more parameters are invalid. Reason: Message must be shorter than 1048576 bytes."
+    }
+   },
+   {
+    "op": "SendMessage",
+    "ok": true,
+    "status": 200,
+    "response": {
+     "MD5OfMessageBody": "5fd233e959d61edfe8962531cc30a995",
+     "MessageId": "<MessageId#46>"
+    }
+   },
+   {
+    "op": "GetQueueAttributes",
+    "ok": true,
+    "status": 200,
+    "response": {
+     "Attributes": {
+      "MaximumMessageSize": "1048576"
+     }
+    }
+   }
+  ]
+ },
+ {
+  "name": "batch_validation_on_every_batch_api",
+  "service": "sqs",
+  "steps": [
+   {
+    "op": "CreateQueue",
+    "ok": true,
+    "status": 200,
+    "response": {
+     "QueueUrl": "<endpoint>/<account>/${q1}"
+    }
+   },
+   {
+    "op": "DeleteMessageBatch",
+    "ok": false,
+    "status": 400,
+    "error": {
+     "Code": "AWS.SimpleQueueService.BatchEntryIdsNotDistinct",
+     "Message": "Id a repeated."
+    }
+   },
+   {
+    "op": "DeleteMessageBatch",
+    "ok": false,
+    "status": 400,
+    "error": {
+     "Code": "AWS.SimpleQueueService.TooManyEntriesInBatchRequest",
+     "Message": "Maximum number of entries per request are 10. You have sent 11."
+    }
+   },
+   {
+    "op": "DeleteMessageBatch",
+    "ok": false,
+    "status": 400,
+    "error": {
+     "Code": "AWS.SimpleQueueService.InvalidBatchEntryId",
+     "Message": "A batch entry id can only contain alphanumeric characters, hyphens and underscores. It can be at most 80 letters long."
+    }
+   },
+   {
+    "op": "ChangeMessageVisibilityBatch",
+    "ok": false,
+    "status": 400,
+    "error": {
+     "Code": "AWS.SimpleQueueService.BatchEntryIdsNotDistinct",
+     "Message": "Id a repeated."
+    }
+   },
+   {
+    "op": "ChangeMessageVisibilityBatch",
+    "ok": false,
+    "status": 400,
+    "error": {
+     "Code": "AWS.SimpleQueueService.TooManyEntriesInBatchRequest",
+     "Message": "Maximum number of entries per request are 10. You have sent 11."
+    }
+   },
+   {
+    "op": "ChangeMessageVisibilityBatch",
+    "ok": false,
+    "status": 400,
+    "error": {
+     "Code": "AWS.SimpleQueueService.InvalidBatchEntryId",
+     "Message": "A batch entry id can only contain alphanumeric characters, hyphens and underscores. It can be at most 80 letters long."
+    }
+   },
+   {
+    "op": "SendMessageBatch",
+    "ok": false,
+    "status": 400,
+    "error": {
+     "Code": "AWS.SimpleQueueService.BatchRequestTooLong",
+     "Message": "Batch requests cannot be longer than 1048576 bytes. You have sent 1200000 bytes."
+    }
+   },
+   {
+    "op": "SendMessage",
+    "ok": true,
+    "status": 200,
+    "response": {
+     "MD5OfMessageBody": "ae7be26cdaa742ca148068d5ac90eaca",
+     "MessageId": "<MessageId#1>"
+    }
+   },
+   {
+    "op": "SendMessage",
+    "ok": true,
+    "status": 200,
+    "response": {
+     "MD5OfMessageBody": "aaf2f89992379705dac844c0a2a1d45f",
+     "MessageId": "<MessageId#2>"
+    }
+   },
+   {
+    "op": "ReceiveMessage",
+    "ok": true,
+    "status": 200,
+    "response": {
+     "Messages": [
+      {
+       "MessageId": "<MessageId#1>",
+       "ReceiptHandle": "<ReceiptHandle#3>",
+       "MD5OfBody": "ae7be26cdaa742ca148068d5ac90eaca",
+       "Body": "m1"
+      }
+     ]
+    }
+   },
+   {
+    "op": "ChangeMessageVisibilityBatch",
+    "ok": false,
+    "status": null,
+    "error": {
+     "Code": "<unresolved-reference>",
+     "Message": "list index out of range"
+    }
+   },
+   {
+    "op": "DeleteMessageBatch",
+    "ok": false,
+    "status": null,
+    "error": {
+     "Code": "<unresolved-reference>",
+     "Message": "'Messages'"
+    }
+   },
+   {
+    "op": "PurgeQueue",
+    "ok": true,
+    "status": 200,
+    "response": {}
+   },
+   {
+    "op": "PurgeQueue",
+    "ok": false,
+    "status": 403,
+    "error": {
+     "Code": "AWS.SimpleQueueService.PurgeQueueInProgress",
+     "Message": "Only one PurgeQueue operation on ${q1} is allowed every 60 seconds."
+    }
+   }
+  ]
+ },
+ {
+  "name": "permissions_high_throughput_fifo_and_listing",
+  "service": "sqs",
+  "steps": [
+   {
+    "op": "CreateQueue",
+    "ok": true,
+    "status": 200,
+    "response": {
+     "QueueUrl": "<endpoint>/<account>/${q1}"
+    }
+   },
+   {
+    "op": "GetQueueAttributes",
+    "ok": true,
+    "status": 200,
+    "response": {
+     "Attributes": {
+      "QueueArn": "arn:aws:sqs:ap-southeast-1:<account>:${q1}",
+      "ApproximateNumberOfMessages": "0",
+      "ApproximateNumberOfMessagesNotVisible": "0",
+      "ApproximateNumberOfMessagesDelayed": "0",
+      "CreatedTimestamp": "<time>",
+      "LastModifiedTimestamp": "<time>",
+      "VisibilityTimeout": "30",
+      "MaximumMessageSize": "1048576",
+      "MessageRetentionPeriod": "345600",
+      "DelaySeconds": "0",
+      "ReceiveMessageWaitTimeSeconds": "0",
+      "SqsManagedSseEnabled": "true",
+      "FifoQueue": "true",
+      "DeduplicationScope": "messageGroup",
+      "FifoThroughputLimit": "perMessageGroupId",
+      "ContentBasedDeduplication": "false"
+     }
+    }
+   },
+   {
+    "op": "SetQueueAttributes",
+    "ok": false,
+    "status": 400,
+    "error": {
+     "Code": "InvalidAttributeValue",
+     "Message": "Invalid value for the parameter FifoThroughputLimit. Reason: To set FifoThroughputLimit to perMessageGroupId, the DeduplicationScope must be messageGroup."
+    }
+   },
+   {
+    "op": "GetQueueAttributes",
+    "ok": true,
+    "status": 200,
+    "response": {
+     "Attributes": {
+      "DeduplicationScope": "messageGroup",
+      "FifoThroughputLimit": "perMessageGroupId"
+     }
+    }
+   },
+   {
+    "op": "SetQueueAttributes",
+    "ok": true,
+    "status": 200,
+    "response": {}
+   },
+   {
+    "op": "SetQueueAttributes",
+    "ok": false,
+    "status": 400,
+    "error": {
+     "Code": "InvalidAttributeValue",
+     "Message": "Invalid value for the parameter FifoThroughputLimit. Reason: not a supported value."
+    }
+   },
+   {
+    "op": "SendMessage",
+    "ok": true,
+    "status": 200,
+    "response": {
+     "MD5OfMessageBody": "0cc175b9c0f1b6a831c399e269772661",
+     "MessageId": "<MessageId#1>",
+     "SequenceNumber": "<SequenceNumber#2>"
+    }
+   },
+   {
+    "op": "SendMessage",
+    "ok": true,
+    "status": 200,
+    "response": {
+     "MD5OfMessageBody": "92eb5ffee6ae2fec3ad71c777531578f",
+     "MessageId": "<MessageId#3>",
+     "SequenceNumber": "<SequenceNumber#4>"
+    }
+   },
+   {
+    "op": "ReceiveMessage",
+    "ok": true,
+    "status": 200,
+    "response": {
+     "Messages": [
+      {
+       "MessageId": "<MessageId#1>",
+       "ReceiptHandle": "<ReceiptHandle#5>",
+       "MD5OfBody": "0cc175b9c0f1b6a831c399e269772661",
+       "Body": "a",
+       "Attributes": {
+        "MessageGroupId": "g1"
+       }
+      },
+      {
+       "MessageId": "<MessageId#3>",
+       "ReceiptHandle": "<ReceiptHandle#6>",
+       "MD5OfBody": "92eb5ffee6ae2fec3ad71c777531578f",
+       "Body": "b",
+       "Attributes": {
+        "MessageGroupId": "g2"
+       }
+      }
+     ]
+    }
+   },
+   {
+    "op": "AddPermission",
+    "ok": false,
+    "status": 400,
+    "error": {
+     "Code": "InvalidParameterValue",
+     "Message": "Value [<account>] for parameter PrincipalId is invalid. Reason: Unable to verify."
+    }
+   },
+   {
+    "op": "AddPermission",
+    "ok": false,
+    "status": 400,
+    "error": {
+     "Code": "InvalidParameterValue",
+     "Message": "Value [<account>] for parameter PrincipalId is invalid. Reason: Unable to verify."
+    }
+   },
+   {
+    "op": "AddPermission",
+    "ok": false,
+    "status": 400,
+    "error": {
+     "Code": "InvalidParameterValue",
+     "Message": "Value SQS:Bogus for parameter ActionName is invalid. Reason: Please refer to the appropriate WSDL for a list of valid actions."
+    }
+   },
+   {
+    "op": "RemovePermission",
+    "ok": false,
+    "status": 400,
+    "error": {
+     "Code": "InvalidParameterValue",
+     "Message": "Value nope for parameter Label is invalid. Reason: can't find label."
+    }
+   },
+   {
+    "op": "ListQueues",
+    "ok": true,
+    "status": 200,
+    "response": {
+     "QueueUrls": [
+      "<endpoint>/<account>/${q1}"
+     ]
+    }
+   },
+   {
+    "op": "ListQueues",
+    "ok": false,
+    "status": 400,
+    "error": {
+     "Code": "InvalidParameterValue",
+     "Message": "Value for parameter MaxResults is invalid. Reason: MaxResults must be an integer between 1 and 1000."
+    }
+   }
+  ]
+ }
+]

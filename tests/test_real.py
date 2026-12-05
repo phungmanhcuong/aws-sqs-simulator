@@ -12,7 +12,7 @@ from conftest import FIX, load, replay, scenario_files
 # share of scenarios that must agree, per recording file (measured; raise when a fix raises it)
 FLOORS = {"base.json": 1.0, "gemini_r1a.json": 0.97, "gemini_r1b.json": 1.0,
           # the held-out file was scored once with the engine frozen; its misses are listed in docs/limits.md, not fixed
-          "holdout_a.json": 0.80}
+          "holdout_a.json": 0.92, "fixes_0_2.json": 0.8, "features_0_2.json": 0.4}
 
 
 @pytest.mark.parametrize("name", scenario_files())
