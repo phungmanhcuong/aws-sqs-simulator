@@ -39,3 +39,37 @@ commonly assumed, or from what other emulators return.
 
 A message received `maxReceiveCount` times is not returned by the next receive on the source queue; it is then in
 the dead-letter queue, and its `ApproximateReceiveCount` goes on counting from the source queue's count.
+
+## Receipt handles
+
+| Request | Real SQS |
+|---|---|
+| `DeleteMessage` with an older handle, after the message was received again | deletes the message: every handle a message was received with keeps working |
+| `ChangeMessageVisibility` with an older handle, or after the timeout has expired | succeeds and applies to the message |
+| `ChangeMessageVisibility` so that time in flight plus the new timeout passes 12 hours | `InvalidParameterValue`: "Total VisibilityTimeout for the message is beyond the limit [43200 seconds]." |
+| a handle of another queue | HTTP 404 `ReceiptHandleIsInvalid`: "The receipt handle \"...\" is not valid for this queue." |
+| an empty handle | `MissingParameter` |
+
+## Messages and attributes
+
+| Request | Real SQS |
+|---|---|
+| a body with a character outside XML 1.0 (`\u0000`, `\u000b`, `￿`) | `InvalidMessageContents` naming the character |
+| an attribute name starting with `AWS.` or `Amazon` in any case, starting or ending with a dot, with two dots, with a space | `InvalidParameterValue`, a different message for each |
+| 11 message attributes | "Number of message attributes [11] exceeds the allowed maximum [10]." |
+| a `Number` attribute of `1e126`, `NaN`, 39 digits | refused; the accepted range is below 10^126 |
+| `StringValue` on a `Binary` attribute, or both values | "... with type 'Binary' must use field 'Binary'." / "... must have a single value." |
+| `MessageAttributeNames=["app.*"]` | also returns `app_other`: the filter is the prefix before `.*` |
+| `MessageSystemAttributes` | only `AWSTraceHeader`; the response gains `MD5OfMessageSystemAttributes` |
+
+## Queue attributes and tags
+
+| Request | Real SQS |
+|---|---|
+| `CreateQueue` for an existing name with other tags | `QueueAlreadyExists`: "... a different value for tags " |
+| `RedrivePolicy`, `RedriveAllowPolicy` set to an empty string | the attribute is removed |
+| `RedrivePolicy` to a queue of the other type (FIFO / standard) | "Dead-letter queue must be same type of queue as the source.." |
+| `RedrivePolicy` to a queue whose `RedriveAllowPolicy` is `denyAll`, or `byQueue` without this queue | refused, with the policy printed as `RedrivePolicy(maxReceiveCount=3, deadLetterTargetArn=...)` |
+| `GetQueueAttributes` naming only attributes that are not set | an empty response |
+| `ListDeadLetterSourceQueues` right after a policy was removed | may still list the queue for a while (not simulated) |
+| `TagQueue` with no tags, a key over 128 characters, a key starting with `aws:`, a 51st tag | refused, a different message for each |
