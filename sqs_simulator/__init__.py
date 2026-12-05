@@ -13,5 +13,5 @@ you can move.
 from .engine import Clock, Engine, NotSimulated, SqsError
 from .hook import Simulator
 
-__version__ = "0.2.0"
+__version__ = "0.2.1"
 __all__ = ["Simulator", "Clock", "Engine", "SqsError", "NotSimulated"]
