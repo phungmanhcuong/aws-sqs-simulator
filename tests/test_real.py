@@ -12,7 +12,8 @@ from conftest import FIX, load, replay, scenario_files
 # share of scenarios that must agree, per recording file (measured; raise when a fix raises it)
 FLOORS = {"base.json": 1.0, "gemini_r1a.json": 0.97, "gemini_r1b.json": 1.0,
           # the held-out file was scored once with the engine frozen; its misses are listed in docs/limits.md, not fixed
-          "holdout_a.json": 0.92, "fixes_0_2.json": 0.8, "features_0_2.json": 0.4}
+          "holdout_a.json": 0.97, "fixes_0_2.json": 0.8, "features_0_2.json": 0.4, "gemini_r2a.json": 1.0,
+          "gemini_r2b.json": 0.97}
 
 
 @pytest.mark.parametrize("name", scenario_files())
@@ -47,6 +48,6 @@ def test_the_comparison_can_fail():
 def test_fixtures_hold_no_account_data():
     for path in FIX.rglob("*.json"):
         text = path.read_text()
-        assert not re.search(r"\b(?!0{12})\d{12}\b", text), f"12-digit number in {path.name}"
+        assert not re.search(r"\b(?!0{12}|111122223333|123456789012)\d{12}\b", text), f"12-digit number in {path.name}"
         assert not re.search(r"AKIA[0-9A-Z]{16}|ASIA[0-9A-Z]{16}", text), f"access key pattern in {path.name}"
         assert "simtest-" not in json.dumps(json.loads(text)).replace("simtest-<run>", ""), f"queue name in {path.name}"

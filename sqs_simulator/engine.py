@@ -109,6 +109,19 @@ def attribute_bytes(attrs: dict) -> int:
     return total
 
 
+def _receive_shape(p: dict) -> str:
+    """What a retried receive must repeat to be the same receive: every parameter but the wait."""
+    return json.dumps({k: v for k, v in p.items() if k not in ("QueueUrl", "WaitTimeSeconds", "ReceiveRequestAttemptId")},
+                      sort_keys=True, default=str)
+
+
+def number_text(value: str) -> str:
+    """A Number attribute as SQS gives it back: trailing zeros of a fraction dropped ("42.50" -> "42.5")."""
+    if "." in value and "e" not in value.lower():
+        value = value.rstrip("0").rstrip(".")
+    return value
+
+
 def md5_attributes(attrs: dict) -> str:
     """MD5 of message attributes as SQS computes it: name, type and value, each with a 4-byte length, in name order."""
     buf = b""
@@ -187,6 +200,11 @@ class Engine(Moves):
             raise SqsError("InvalidAttributeValue", ALLOW_FORMAT) from None
         if kind not in ("allowAll", "denyAll", "byQueue"):
             raise SqsError("InvalidAttributeValue", ALLOW_FORMAT)
+        if "sourceQueueArns" in policy and not isinstance(policy["sourceQueueArns"], list):
+            raise SqsError("InvalidAttributeValue", ALLOW_FORMAT)
+        if kind == "byQueue" and len(policy.get("sourceQueueArns") or []) > 10:
+            raise invalid(f"Value {raw} for parameter RedriveAllowPolicy is invalid. Reason: Amazon SQS can't create "
+                          "the redrive allow policy. The maximum number of source queue ARNs you can specify is 10.")
         if kind == "byQueue" and not policy.get("sourceQueueArns"):
             raise invalid(f"Value {raw} for parameter RedriveAllowPolicy is invalid. Reason: Amazon SQS can't create "
                           "the redrive allow policy. When you specify the byQueue permission type, you must also specify "
@@ -211,6 +229,8 @@ class Engine(Moves):
             raise bad("Redrive policy does not contain mandatory attribute: maxReceiveCount.")
         if "deadLetterTargetArn" not in policy:
             raise bad("Redrive policy does not contain mandatory attribute: deadLetterTargetArn.")
+        if set(policy) - {"maxReceiveCount", "deadLetterTargetArn"}:
+            raise bad("Only following attributes are supported: [maxReceiveCount, deadLetterTargetArn].")
         arn = str(policy["deadLetterTargetArn"])
         try:
             count = int(policy["maxReceiveCount"])
@@ -394,6 +414,9 @@ class Engine(Moves):
         return {"Tags": dict(q.tags)} if q.tags else {}
 
     def op_ListDeadLetterSourceQueues(self, p):
+        if p.get("MaxResults") is not None and not 0 <= p["MaxResults"] <= 1000:     # 0 counts as not given
+            raise invalid("Value for parameter MaxResults is invalid. Reason: MaxResults must be an integer between 1 "
+                          "and 1000.")
         q = self._queue(p)
         urls = [s.url for _, s in sorted(self.queues.items())
                 if json.loads(s.attrs.get("RedrivePolicy") or "{}").get("deadLetterTargetArn") == q.arn]
@@ -489,7 +512,7 @@ class Engine(Moves):
                 raise invalid("Message (user) attribute name contains invalid non-alphanumeric character "
                               f"'#x{ord(odd.group()):X}'. You can use only alphanumeric characters, hyphens (-), "
                               "underscores (_), or periods (.).")
-            if name.lower().startswith(("aws.", "amazon")):
+            if name.lower().startswith(("aws.", "amazon.")):
                 raise invalid("You can't use message attribute names beginning with 'AWS.' or 'Amazon'. These strings "
                               "are reserved for internal use.")
             if name.startswith("."):
@@ -638,7 +661,9 @@ class Engine(Moves):
         if attempt is not None and attempt in q.attempts:       # the same receive again: the same messages again
             now = self.clock.now()
             picked = [m for m in q.messages if m.message_id in q.attempts[attempt]]
-            if len(picked) != len(q.attempts[attempt]) or any(m.visible_at <= now for m in picked):
+            same = q.__dict__.get("attempt_params", {}).get(attempt) == _receive_shape(p) and \
+                attempt not in q.__dict__.get("spent_attempts", set())
+            if not same or len(picked) != len(q.attempts[attempt]) or any(m.visible_at <= now for m in picked):
                 raise invalid(f"Value {attempt} for parameter ReceiveRequestAttemptId is invalid. Reason: The "
                               "receiveRequestAttemptId is not valid anymore since the receive call is not retryable.")
             retried = True
@@ -654,6 +679,7 @@ class Engine(Moves):
         out = []
         if attempt is not None and picked:
             q.attempts[attempt] = [m.message_id for m in picked]
+            q.__dict__.setdefault("attempt_params", {})[attempt] = _receive_shape(p)
         for m in picked:
             m.receive_count += 0 if retried else 1
             m.first_received = m.first_received or now
@@ -679,7 +705,11 @@ class Engine(Moves):
             if attrs:
                 row["Attributes"] = attrs
             chosen = {k: v for k, v in m.attributes.items()
-                      if any(w in ("All", ".*", k) or (w.endswith(".*") and k.startswith(w[:-2])) for w in wanted)}
+                      if any(w in ("All", ".*", k) or (w.endswith("*") and k.startswith(w[:-1].rstrip(".")))
+                             for w in wanted)}
+            chosen = {k: ({**v, "StringValue": number_text(v["StringValue"])}
+                          if v["DataType"].startswith("Number") and v.get("StringValue") is not None else v)
+                      for k, v in chosen.items()}
             if chosen:
                 row["MD5OfMessageAttributes"] = md5_attributes(chosen)
                 row["MessageAttributes"] = {k: {("BinaryValue" if "BinaryValue" in v and v["DataType"].startswith("Binary")
@@ -759,6 +789,8 @@ class Engine(Moves):
             raise invalid(f"Value {timeout} for parameter VisibilityTimeout is invalid. Reason: Total VisibilityTimeout "
                           "for the message is beyond the limit [43200 seconds].")
         m.visible_at = now + timeout
+        # a receive whose message had its visibility changed cannot be retried any more
+        q.__dict__.setdefault("spent_attempts", set()).update(a for a, ids in q.attempts.items() if m.message_id in ids)
 
     def op_ChangeMessageVisibility(self, p):
         self._change(self._queue(p), p["ReceiptHandle"], p["VisibilityTimeout"], quoted=False)

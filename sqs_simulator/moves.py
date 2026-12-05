@@ -42,6 +42,10 @@ class Moves:
             raise invalid("There is already a task running. Only one active task is allowed for a source queue arn at "
                           "a given time.")
         destination = self._queue_by_arn(p["DestinationArn"]) if p.get("DestinationArn") else None
+        if destination is not None and destination.arn == source.arn:
+            raise invalid("Source queue arn and destination queue arn cannot be the same.")
+        if destination is not None and destination.fifo != source.fifo:
+            raise invalid("The source queue and destination queue must be of the same queue type.")
         handle = base64.b64encode(json.dumps({"taskId": str(uuid.uuid4()), "sourceArn": source.arn},
                                              separators=(",", ":")).encode()).decode()
         moving = list(source.messages)
@@ -51,7 +55,8 @@ class Moves:
                 **({"MaxNumberOfMessagesPerSecond": rate} if rate is not None else {}),
                 "ApproximateNumberOfMessagesMoved": 0, "ApproximateNumberOfMessagesToMove": len(moving),
                 "StartedTimestamp": int(self.clock.now() * 1000)}
-        task["_ends"] = self.clock.now() + max(5.0, len(moving) / (rate or 500))    # real tasks take seconds
+        # real tasks of a few messages end within three seconds; one message a second takes that long
+        task["_ends"] = self.clock.now() + max(1.0, len(moving) / (rate or 500))
         tasks.append(task)
         return {"TaskHandle": handle}
 
@@ -59,6 +64,8 @@ class Moves:
         """Finish the move tasks whose time has come: each message goes, as a new message, to the destination or back to
         the queue it came from."""
         for task in self.__dict__.get("move_tasks", []):
+            if task["Status"] == "CANCELLING" and self.clock.now() >= task["_cancelled_at"] + 1:
+                task["Status"] = "CANCELLED"
             if task["Status"] != "RUNNING" or self.clock.now() < task["_ends"]:
                 continue
             self._finish_move(task)
@@ -100,32 +107,50 @@ class Moves:
         task = next((t for t in self.__dict__.get("move_tasks", []) if t["TaskHandle"] == p["TaskHandle"]), None)
         if task is None:
             try:
-                json.loads(base64.b64decode(p["TaskHandle"], validate=True))
-            except (ValueError, TypeError):
+                decoded = json.loads(base64.b64decode(p["TaskHandle"], validate=True))
+                source = str(decoded["sourceArn"])
+            except (ValueError, TypeError, KeyError):
                 raise invalid("Value for parameter TaskHandle is invalid.") from None
+            from .engine import SqsError
+            if source.rsplit(":", 1)[-1] not in self.queues:
+                raise SqsError("ResourceNotFoundException", "The resource that you specified for the SourceArn parameter "
+                                                            "doesn't exist.", 404)
             raise invalid("Value for parameter TaskHandle is invalid.")
+        if task["Status"] in ("CANCELLING", "CANCELLED"):       # cancelling again answers again
+            return {"ApproximateNumberOfMessagesMoved": task["ApproximateNumberOfMessagesMoved"]}
         if task["Status"] != "RUNNING":
             raise invalid("Only active tasks can be cancelled.")
-        task["Status"] = "CANCELLING"
+        task["Status"], task["_cancelled_at"] = "CANCELLING", self.clock.now()
         return {"ApproximateNumberOfMessagesMoved": task["ApproximateNumberOfMessagesMoved"]}
 
     # -------------------------------------------------------------------------------------- permissions
     def op_AddPermission(self, p):
-        from .engine import ACCOUNT, invalid
+        from .engine import ACCOUNT, SqsError, invalid
         q = self._queue(p)
+        if not p.get("Label"):
+            raise SqsError("MissingParameter", "The request must contain the parameter Label.")
+        if not p.get("Actions"):
+            raise SqsError("MissingParameter", "The request must contain the parameter Actions.")
+        if len(p["Actions"]) > 7:
+            raise SqsError("OverLimit", f"{len(p['Actions'])} Actions were found, maximum allowed is 7. ", 403)
         for action in p["Actions"]:
-            if action not in ACTIONS:
+            if action.lower() not in {a.lower() for a in ACTIONS}:
                 raise invalid(f"Value SQS:{action} for parameter ActionName is invalid. Reason: Please refer to the "
                               "appropriate WSDL for a list of valid actions.")
         others = [a for a in p["AWSAccountIds"] if a != ACCOUNT]
         if others:          # real SQS checks that each account exists; only this account is known here
             raise invalid(f"Value [{', '.join(others)}] for parameter PrincipalId is invalid. Reason: Unable to verify.")
-        policy = json.loads(q.attrs.get("Policy") or '{"Version":"2012-10-17","Id":"' + q.arn + '/SQSDefaultPolicy","Statement":[]}')
-        if any(s.get("Sid") == p["Label"] for s in policy["Statement"]):
+        policy = json.loads(q.attrs.get("Policy") or '{"Version":"2008-10-17","Id":"' + q.arn + '/SQSDefaultPolicy","Statement":[]}')
+        one = lambda items: items[0] if len(items) == 1 else items       # noqa: E731 - a single value is not a list
+        statement = {"Sid": p["Label"], "Effect": "Allow",
+                     "Principal": {"AWS": one([f"arn:aws:iam::{a}:root" for a in p["AWSAccountIds"]])},
+                     "Action": one([f"SQS:{a}" for a in p["Actions"]]), "Resource": q.arn}
+        same = [s for s in policy["Statement"] if s.get("Sid") == p["Label"]]
+        if same and same[0] == statement:
+            return {}                                                   # the same permission again: accepted
+        if same:
             raise invalid(f"Value {p['Label']} for parameter Label is invalid. Reason: Already exists.")
-        policy["Statement"].append({"Sid": p["Label"], "Effect": "Allow",
-                                    "Principal": {"AWS": [f"arn:aws:iam::{a}:root" for a in p["AWSAccountIds"]]},
-                                    "Action": [f"SQS:{a}" for a in p["Actions"]], "Resource": q.arn})
+        policy["Statement"].append(statement)
         q.attrs["Policy"] = json.dumps(policy, separators=(",", ":"))
         return {}
 
