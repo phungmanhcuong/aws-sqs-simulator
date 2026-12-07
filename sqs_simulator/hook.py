@@ -12,7 +12,7 @@ import weakref
 import botocore.awsrequest
 import botocore.client
 
-from .engine import Clock, Engine, SqsError
+from .engine import Clock, Engine, Faults, QueueView, SqsError
 
 QUERY_SHAPES = {"AWS.SimpleQueueService.NonExistentQueue": "QueueDoesNotExist", "QueueAlreadyExists": "QueueNameExists",
                 "InvalidParameterValue": "InvalidParameterValueException",
@@ -28,9 +28,9 @@ class Simulator:
             boto3.client("sqs").create_queue(QueueName="jobs")
     """
 
-    def __init__(self, clock=None):
+    def __init__(self, clock=None, faults: "Faults | None" = None):
         self.clock = clock or Clock()
-        self.engine = Engine(clock=self.clock)
+        self.engine = Engine(clock=self.clock, faults=faults)
         self.calls: list = []
         self._clients: list = []
         self._original = None
@@ -65,6 +65,17 @@ class Simulator:
         self._clients = []
 
     __enter__ = start
+
+    # -- for tests
+    def reset(self):
+        """Drop every queue, message, move task and recorded call; the clock and the faults stay."""
+        self.engine = Engine(clock=self.clock, faults=self.engine.faults)
+        self.calls.clear()
+
+    def inspect(self, name: str, region: "str | None" = None) -> QueueView:
+        """A read-only view of a queue by name: its messages split into visible, in flight and delayed, without
+        receiving them (receive counts and visibility do not change). See docs/reference.md."""
+        return QueueView.of(self.engine, name, region)
 
     def __exit__(self, *exc):
         self.stop()

@@ -15,7 +15,9 @@ FLOORS = {"base.json": 1.0, "gemini_r1a.json": 0.97, "gemini_r1b.json": 1.0,
           "holdout_a.json": 0.97, "fixes_0_2.json": 0.8, "features_0_2.json": 0.4, "gemini_r2a.json": 1.0,
           "gemini_r2b.json": 0.97,
           # the 0.2.0 held-out file: 35 of 40 with the engine frozen (docs/limits.md lists the misses)
-          "holdout_b.json": 0.92}
+          "holdout_b.json": 0.92,
+          # 0.3.0: re-creating a deleted name, regions, move task from a queue that is no dead-letter queue
+          "features_0_3.json": 1.0}
 
 
 @pytest.mark.parametrize("name", scenario_files())

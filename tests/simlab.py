@@ -168,6 +168,20 @@ def _owned(names: dict) -> list:
     return [v for k, v in names.items() if k not in ("role", "account")]
 
 
+def client_in(client, region: str):
+    """A client of the same service and credentials in another region (cached on the client)."""
+    import boto3
+    cache = client.__dict__.setdefault("_region_clients", {})
+    if region not in cache:
+        creds = client._request_signer._credentials
+        kw = {"region_name": region}
+        if creds is not None:
+            kw.update(aws_access_key_id=creds.access_key, aws_secret_access_key=creds.secret_key,
+                      aws_session_token=creds.token)
+        cache[region] = boto3.session.Session().client(client.meta.service_model.service_name, **kw)
+    return cache[region]
+
+
 def run(scenario: dict, client, real: bool = False, clock=None, run_id: str = "") -> dict:
     """Run a scenario on a client; returns {"name", "steps": [{"op", "ok", "response"} | {"op", "error"}]} unmasked
     plus the names used. `real`: sleeps really and the calls are checked against the allow-list."""
@@ -231,6 +245,8 @@ def run(scenario: dict, client, real: bool = False, clock=None, run_id: str = ""
             if op == "ListStreams" and params.get("TableName") not in names.values():
                 raise NotAllowed("ListStreams needs a TableName of this scenario")
             sender = client.__dict__.get("_streams_client", client) if op in STREAM_OPS else client
+            if step.get("region"):                       # pass 5: a step may run in another region
+                sender = client_in(sender, step["region"])
             resp = getattr(sender, xform_name(op))(**params)
             meta = resp.pop("ResponseMetadata", {})
             plain = _plain(resp)

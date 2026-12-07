@@ -1,0 +1,60 @@
+[
+ {"name": "recreate_a_deleted_queue_name", "service": "sqs", "resources": {"q1": "queue"}, "steps": [
+  {"op": "CreateQueue", "params": {"QueueName": "${q1}"}},
+  {"op": "DeleteQueue", "params": {"QueueUrl": "${0.QueueUrl}"}},
+  {"op": "CreateQueue", "params": {"QueueName": "${q1}"}},
+  {"op": "GetQueueUrl", "params": {"QueueName": "${q1}"}},
+  {"sleep": 30},
+  {"op": "CreateQueue", "params": {"QueueName": "${q1}"}},
+  {"sleep": 35},
+  {"op": "CreateQueue", "params": {"QueueName": "${q1}", "Attributes": {"VisibilityTimeout": "45"}}},
+  {"op": "GetQueueAttributes", "params": {"QueueUrl": "${7.QueueUrl}", "AttributeNames": ["VisibilityTimeout"]}},
+  {"op": "DeleteQueue", "params": {"QueueUrl": "${7.QueueUrl}"}}
+ ]},
+ {"name": "recreate_a_deleted_fifo_queue_name", "service": "sqs", "resources": {"q1": "fifo"}, "steps": [
+  {"op": "CreateQueue", "params": {"QueueName": "${q1}", "Attributes": {"FifoQueue": "true"}}},
+  {"op": "DeleteQueue", "params": {"QueueUrl": "${0.QueueUrl}"}},
+  {"op": "CreateQueue", "params": {"QueueName": "${q1}", "Attributes": {"FifoQueue": "true"}}},
+  {"sleep": 65},
+  {"op": "CreateQueue", "params": {"QueueName": "${q1}", "Attributes": {"FifoQueue": "true"}}},
+  {"op": "DeleteQueue", "params": {"QueueUrl": "${4.QueueUrl}"}}
+ ]},
+ {"name": "calls_on_a_queue_just_deleted", "service": "sqs", "resources": {"q1": "queue"}, "steps": [
+  {"op": "CreateQueue", "params": {"QueueName": "${q1}"}},
+  {"op": "DeleteQueue", "params": {"QueueUrl": "${0.QueueUrl}"}},
+  {"op": "SendMessage", "params": {"QueueUrl": "${0.QueueUrl}", "MessageBody": "late"}},
+  {"op": "GetQueueAttributes", "params": {"QueueUrl": "${0.QueueUrl}", "AttributeNames": ["QueueArn"]}},
+  {"op": "DeleteQueue", "params": {"QueueUrl": "${0.QueueUrl}"}},
+  {"op": "PurgeQueue", "params": {"QueueUrl": "${0.QueueUrl}"}}
+ ]},
+ {"name": "same_name_in_two_regions", "service": "sqs", "resources": {"q1": "queue"}, "steps": [
+  {"op": "CreateQueue", "params": {"QueueName": "${q1}", "Attributes": {"VisibilityTimeout": "40"}}},
+  {"op": "GetQueueUrl", "params": {"QueueName": "${q1}"}, "region": "us-west-2"},
+  {"op": "CreateQueue", "params": {"QueueName": "${q1}", "Attributes": {"VisibilityTimeout": "50"}}, "region": "us-west-2"},
+  {"op": "GetQueueAttributes", "params": {"QueueUrl": "${2.QueueUrl}", "AttributeNames": ["QueueArn", "VisibilityTimeout"]}, "region": "us-west-2"},
+  {"op": "GetQueueAttributes", "params": {"QueueUrl": "${0.QueueUrl}", "AttributeNames": ["QueueArn", "VisibilityTimeout"]}},
+  {"op": "SendMessage", "params": {"QueueUrl": "${0.QueueUrl}", "MessageBody": "home"}},
+  {"op": "ReceiveMessage", "params": {"QueueUrl": "${2.QueueUrl}", "WaitTimeSeconds": 1}, "region": "us-west-2"},
+  {"op": "ListQueues", "params": {"QueueNamePrefix": "${q1}"}, "region": "us-west-2"},
+  {"op": "ListQueues", "params": {"QueueNamePrefix": "${q1}"}},
+  {"op": "DeleteQueue", "params": {"QueueUrl": "${2.QueueUrl}"}, "region": "us-west-2"},
+  {"op": "GetQueueUrl", "params": {"QueueName": "${q1}"}},
+  {"op": "DeleteQueue", "params": {"QueueUrl": "${0.QueueUrl}"}}
+ ]},
+ {"name": "queue_url_of_another_region", "service": "sqs", "resources": {"q1": "queue"}, "steps": [
+  {"op": "CreateQueue", "params": {"QueueName": "${q1}"}},
+  {"op": "SendMessage", "params": {"QueueUrl": "${0.QueueUrl}", "MessageBody": "cross"}, "region": "us-west-2"},
+  {"op": "GetQueueAttributes", "params": {"QueueUrl": "${0.QueueUrl}", "AttributeNames": ["ApproximateNumberOfMessages"]}, "region": "us-west-2"},
+  {"op": "ReceiveMessage", "params": {"QueueUrl": "${0.QueueUrl}", "WaitTimeSeconds": 1}},
+  {"op": "DeleteQueue", "params": {"QueueUrl": "${0.QueueUrl}"}}
+ ]},
+ {"name": "move_task_from_a_queue_that_is_no_dead_letter_queue", "service": "sqs", "resources": {"q1": "queue", "q2": "queue"}, "steps": [
+  {"op": "CreateQueue", "params": {"QueueName": "${q1}"}},
+  {"op": "CreateQueue", "params": {"QueueName": "${q2}"}},
+  {"op": "GetQueueAttributes", "params": {"QueueUrl": "${0.QueueUrl}", "AttributeNames": ["QueueArn"]}},
+  {"op": "StartMessageMoveTask", "params": {"SourceArn": "${2.Attributes.QueueArn}"}},
+  {"op": "ListMessageMoveTasks", "params": {"SourceArn": "${2.Attributes.QueueArn}"}},
+  {"op": "DeleteQueue", "params": {"QueueUrl": "${0.QueueUrl}"}},
+  {"op": "DeleteQueue", "params": {"QueueUrl": "${1.QueueUrl}"}}
+ ]}
+]

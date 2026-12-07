@@ -59,6 +59,29 @@ class Clock:
         self.offset += float(seconds)
 
 
+@dataclass
+class Faults:
+    """Opt-in delivery faults of standard queues, for testing idempotent consumers. Real standard queues may deliver
+    a message twice, out of order, and return fewer messages than are visible; the simulator does none of that unless
+    given a Faults. FIFO queues are never affected.
+
+    duplicate: chance (0..1) that a received message stays visible, so a later receive delivers it again.
+    shuffle: visible messages are picked in a random order instead of oldest first.
+    short_receive: a receive returns a random number between 1 and the messages it could return.
+    seed: seeds the random choices, so a failing test can be replayed.
+    """
+    duplicate: float = 0.0
+    shuffle: bool = False
+    short_receive: bool = False
+    seed: Optional[int] = None
+
+    def __post_init__(self):
+        import random
+        if not 0.0 <= self.duplicate <= 1.0:
+            raise ValueError("duplicate must be between 0 and 1")
+        self.random = random.Random(self.seed)
+
+
 def invalid(message: str) -> SqsError:
     return SqsError("InvalidParameterValue", message)
 
@@ -158,8 +181,11 @@ def md5_attributes(attrs: dict) -> str:
 
 
 class Engine(Moves):
-    def __init__(self, clock: Optional[Clock] = None):
-        self.queues: dict = {}
+    def __init__(self, clock: Optional[Clock] = None, faults: Optional[Faults] = None):
+        self.faults = faults
+        self.regions: dict = {}        # region -> {name: Queue}: the same name in two regions is two queues
+        self.deleted: dict = {}        # (region, name) -> when it was deleted: the name is refused for 60 seconds
+        self.queues: dict = self.regions.setdefault("us-east-1", {})     # the queues of the region of the current call
         self.handles: dict = {}        # receipt handle -> queue name, to tell a handle of another queue
         self.clock = clock or Clock()
         self.region = "us-east-1"
@@ -169,7 +195,14 @@ class Engine(Moves):
         if method is None:
             raise NotSimulated(f"sqs.{operation} is not simulated")
         self.region = request.get("region") or "us-east-1"
+        self.queues = self.regions.setdefault(self.region, {})
         return method(params)
+
+    def find(self, name: str, region: Optional[str] = None) -> Optional[Queue]:
+        """A queue by name; without a region, the one region that has it (the first in creation order otherwise)."""
+        if region is not None:
+            return self.regions.get(region, {}).get(name)
+        return next((qs[name] for qs in self.regions.values() if name in qs), None)
 
     # -- helpers
     def _queue(self, p: dict) -> Queue:
@@ -319,6 +352,9 @@ class Engine(Moves):
             return {"QueueUrl": q.url}
         checked = {k: v for k, v in checked.items() if v is not None}
         now = self.clock.now()
+        if now - self.deleted.get((self.region, name), -1e18) < 60:
+            raise SqsError("AWS.SimpleQueueService.QueueDeletedRecently", "You must wait 60 seconds after deleting a "
+                                                                          "queue before you can create another with the same name.")
         q = Queue(name, f"https://sqs.{self.region}.amazonaws.com/{ACCOUNT}/{name}",
                   f"arn:aws:sqs:{self.region}:{ACCOUNT}:{name}", {**DEFAULTS, **checked}, fifo, now, now)
         if fifo:
@@ -330,7 +366,9 @@ class Engine(Moves):
         return {"QueueUrl": q.url}
 
     def op_DeleteQueue(self, p):
-        del self.queues[self._queue(p).name]
+        name = self._queue(p).name
+        del self.queues[name]
+        self.deleted[(self.region, name)] = self.clock.now()
         return {}
 
     def op_GetQueueUrl(self, p):
@@ -710,6 +748,11 @@ class Engine(Moves):
             m.handle = "sqssim" + secrets.token_urlsafe(48)
             m.delivery = (m.delivery | {m.handle}) if retried else {m.handle}   # a retried receive keeps the earlier handle
             q.handles[m.handle] = m.message_id
+            if not q.fifo and self.faults and self.faults.duplicate and self.faults.random.random() < self.faults.duplicate:
+                # Faults.duplicate: a second copy stays behind, visible now; deleting this delivery does not delete it
+                q.messages.append(Message(m.message_id, m.body, {k: dict(v) for k, v in m.attributes.items()}, m.sent,
+                                          now, m.group, None, None, dict(m.system), receive_count=m.receive_count,
+                                          first_received=m.first_received))
             self.handles[m.handle] = q.name
             row = {"MessageId": m.message_id, "ReceiptHandle": m.handle, "MD5OfBody": hashlib.md5(m.body.encode()).hexdigest(),
                    "Body": m.body}
@@ -749,7 +792,13 @@ class Engine(Moves):
         policy = json.loads(q.attrs.get("RedrivePolicy") or "{}")
         target = self.queues.get(policy.get("deadLetterTargetArn", "").rsplit(":", 1)[-1]) if policy else None
         picked, blocked = [], set()     # FIFO: a message in flight holds back the later messages of its group
-        for m in list(q.messages):
+        faults = None if q.fifo else self.faults
+        order = list(q.messages)
+        if faults and faults.shuffle:
+            faults.random.shuffle(order)
+        if faults and faults.short_receive and n > 1:
+            n = faults.random.randint(1, n)
+        for m in order:
             if len(picked) >= n:
                 break
             if m.visible_at > now or (q.fifo and m.group in blocked):
@@ -780,7 +829,8 @@ class Engine(Moves):
             raise SqsError("ReceiptHandleIsInvalid", f"The input receipt handle \"{handle}\" is not a valid receipt "
                            "handle." if quoted and BASE64ISH.fullmatch(handle) else "The input receipt handle is invalid.",
                            404)
-        m = next((m for m in q.messages if m.message_id == q.handles[handle]), None)
+        m = next((m for m in q.messages if handle in m.delivery), None) or \
+            next((m for m in q.messages if m.message_id == q.handles[handle]), None)
         if m is not None and q.fifo and (handle not in m.delivery or m.visible_at <= self.clock.now()):
             raise SqsError("InvalidParameterValue", f"Value {handle} for parameter ReceiptHandle is invalid. Reason: The "
                                                     "receipt handle has expired.")
@@ -830,3 +880,54 @@ class Engine(Moves):
                 raise
 
         return self._each(self._batch(p, "ChangeMessageVisibility"), one)
+
+
+@dataclass(frozen=True)
+class MessageView:
+    """One message as `Simulator.inspect` shows it (a copy: changing it changes nothing)."""
+    message_id: str
+    body: str
+    attributes: dict
+    receive_count: int
+    group: Optional[str]
+    visible_in: float           # seconds until it is visible again (0 when visible)
+
+
+@dataclass(frozen=True)
+class QueueView:
+    """A read-only snapshot of one queue: what a receive could return now, what is in flight, what is delayed."""
+    name: str
+    url: str
+    arn: str
+    attributes: dict
+    tags: dict
+    visible: tuple
+    in_flight: tuple
+    delayed: tuple
+
+    @property
+    def visible_bodies(self) -> list:
+        return [m.body for m in self.visible]
+
+    @property
+    def all(self) -> tuple:
+        return self.visible + self.in_flight + self.delayed
+
+    def __len__(self) -> int:
+        return len(self.all)
+
+    @classmethod
+    def of(cls, engine: "Engine", name: str, region: Optional[str] = None) -> "QueueView":
+        q = engine.find(name, region)
+        if q is None:
+            raise KeyError(f"no queue named {name!r}" + (f" in {region}" if region else ""))
+        engine._expire(q)
+        now = engine.clock.now()
+
+        def view(m):
+            return MessageView(m.message_id, m.body, {k: dict(v) for k, v in m.attributes.items()}, m.receive_count,
+                               m.group, max(0.0, m.visible_at - now))
+        visible = tuple(view(m) for m in q.messages if m.visible_at <= now)
+        in_flight = tuple(view(m) for m in q.messages if m.visible_at > now and m.receive_count > 0)
+        delayed = tuple(view(m) for m in q.messages if m.visible_at > now and m.receive_count == 0)
+        return cls(q.name, q.url, q.arn, dict(q.attrs), dict(q.tags), visible, in_flight, delayed)

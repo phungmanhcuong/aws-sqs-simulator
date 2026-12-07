@@ -39,3 +39,4 @@ def sqs():
 
 def load(kind: str, name: str) -> list:
     return json.loads((FIX / kind / name).read_text())
+pytest_plugins = ["sqs_simulator.pytest_plugin"]
