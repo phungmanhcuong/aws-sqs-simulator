@@ -134,3 +134,49 @@ def test_fail_next_counts_and_matches_operation():
         with pytest.raises(sqs.exceptions.QueueDoesNotExist):
             sqs.list_queues()
         assert sim.inspect("q").visible_bodies == ["x"]
+
+
+def test_duplicates_end_and_stale_handles_touch_nothing():
+    with Simulator(faults=Faults(seed=3, duplicate=1.0)) as sim:
+        sqs = client()
+        url = sqs.create_queue(QueueName="q")["QueueUrl"]
+        sqs.send_message(QueueUrl=url, MessageBody="x")
+        first = sqs.receive_message(QueueUrl=url)["Messages"][0]
+        sqs.delete_message(QueueUrl=url, ReceiptHandle=first["ReceiptHandle"])
+        sqs.delete_message(QueueUrl=url, ReceiptHandle=first["ReceiptHandle"])     # again: the copy stays
+        assert len(sim.inspect("q")) == 1
+        second = sqs.receive_message(QueueUrl=url)["Messages"][0]                  # the copy, not copied again
+        assert second["MessageId"] == first["MessageId"]
+        sqs.delete_message(QueueUrl=url, ReceiptHandle=second["ReceiptHandle"])
+        assert len(sim.inspect("q")) == 0
+
+
+def test_reset_seeds_the_faults_again():
+    def order(sim):
+        sqs = client()
+        url = sqs.create_queue(QueueName="q")["QueueUrl"]
+        for i in range(8):
+            sqs.send_message(QueueUrl=url, MessageBody=str(i))
+        return [m["Body"] for m in sqs.receive_message(QueueUrl=url, MaxNumberOfMessages=10)["Messages"]]
+    with Simulator(faults=Faults(seed=7, shuffle=True)) as sim:
+        first = order(sim)
+        sim.reset()
+        assert order(sim) == first
+
+
+def test_move_task_settles_in_its_own_region():
+    import json
+    with Simulator() as sim:
+        east, west = client("us-east-1"), client("eu-west-1")
+        dlq = east.create_queue(QueueName="dlq")["QueueUrl"]
+        arn = east.get_queue_attributes(QueueUrl=dlq, AttributeNames=["QueueArn"])["Attributes"]["QueueArn"]
+        src = east.create_queue(QueueName="src", Attributes={"RedrivePolicy": json.dumps(
+            {"deadLetterTargetArn": arn, "maxReceiveCount": 1}), "VisibilityTimeout": "1"})["QueueUrl"]
+        east.send_message(QueueUrl=src, MessageBody="m")
+        east.receive_message(QueueUrl=src)
+        sim.clock.advance(2)
+        east.receive_message(QueueUrl=src)                       # moved to the dead-letter queue
+        east.start_message_move_task(SourceArn=arn)
+        sim.clock.advance(5)
+        west.list_queues()                                       # a call in another region settles nothing wrong
+        assert sim.inspect("src", region="us-east-1").visible_bodies == ["m"]

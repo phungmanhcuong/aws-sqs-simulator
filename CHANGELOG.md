@@ -16,6 +16,18 @@ All notable changes to this project are documented here. The format follows
 - Docs: [recipes](docs/recipes.md), [migrating](docs/migrating.md), [errors](docs/errors.md), [FAQ](docs/faq.md),
   queue attribute table; every Python block in the guides runs in the tests.
 
+- From the Gemini review of the plan and the held-out file of 0.3.0 (both recorded on real SQS): `ListQueues` pages
+  and token rules, move-task `ResourceNotFoundException` and `FAILED` tasks, one kind of SSE at a time, FIFO
+  `DelaySeconds=0`, attempt ids that last five minutes, `RedriveAllowPolicy` across regions.
+
+### Fixed (from the Gemini review of the 0.3.0 diff, each checked in the code)
+- A `Faults` duplicate is never duplicated again (`duplicate=1.0` drained forever), keeps its dead-letter source,
+  and a stale receipt handle of a deleted copy no longer deletes the other copy.
+- A move task settles in its own region; one whose destination was deleted moves nothing.
+- `reset()` seeds the faults again; attempt-id windows run from the first receive, empty ones expire too; an empty
+  `KmsMasterKeyId` drops the reuse period with the key; calls are answered one at a time (a lock).
+- The pytest fixture also sets `AWS_REGION` and removes `AWS_DEFAULT_PROFILE` and `AWS_ENDPOINT_URL`.
+
 ### Changed
 - `docs/limits.md`: the 0.2.0 held-out misses say what was fixed since; the move-task duration in the reference
   matches the engine (at least one second).

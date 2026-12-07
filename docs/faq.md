@@ -8,8 +8,8 @@ credentials). Use LocalStack or ElasticMQ for async code until this is supported
 
 ## Is it thread-safe? Can a consumer thread block on a long poll?
 
-Calls from several threads are answered one at a time in practice, but nothing is locked, and there is one clock for
-the whole simulator. A `ReceiveMessage` with `WaitTimeSeconds` never blocks: on an empty queue it moves the clock and
+Calls from several threads are answered one at a time (a lock around each call), and there is one clock for the whole
+simulator. A `ReceiveMessage` with `WaitTimeSeconds` never blocks: on an empty queue it moves the clock and
 returns. A test where one thread waits on a long poll while another sends will see the receive return empty at once.
 Drive consumers step by step in the test thread instead, and move the clock yourself.
 

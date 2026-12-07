@@ -6,6 +6,7 @@ parameter validation, the resource layer that converts Python values, modeled ex
 """
 from __future__ import annotations
 
+import threading
 import uuid
 import weakref
 
@@ -33,6 +34,7 @@ class Simulator:
         self.engine = Engine(clock=self.clock, faults=faults)
         self.calls: list = []
         self._failures: list = []          # (operation or "*", SqsError) for fail_next
+        self._lock = threading.RLock()     # one call at a time: the engine keeps the region of the current call
         self._clients: list = []
         self._original = None
 
@@ -77,7 +79,9 @@ class Simulator:
 
     def reset(self):
         """Drop every queue, message, move task and recorded call; the clock and the faults stay."""
-        self.engine = Engine(clock=self.clock, faults=self.engine.faults)
+        old = self.engine.faults           # the same faults, seeded again: a reset test replays like a fresh one
+        faults = Faults(old.duplicate, old.shuffle, old.short_receive, old.seed) if old is not None else None
+        self.engine = Engine(clock=self.clock, faults=faults)
         self.calls.clear()
         self._failures.clear()
 
@@ -103,6 +107,10 @@ class Simulator:
         context["sqs_simulator_params"] = params
 
     def _answer(self, model, params, context, **kwargs):
+        with self._lock:
+            return self._answer_locked(model, params, context)
+
+    def _answer_locked(self, model, params, context):
         api = dict(context.get("sqs_simulator_params") or {})
         self.calls.append((model.name, api))
         request_id = uuid.uuid4().hex.upper()

@@ -74,8 +74,13 @@ class Moves:
             self._finish_move(task)
 
     def _finish_move(self, task):
-        source = self.queues.get(task["SourceArn"].rsplit(":", 1)[-1])
-        destination = self.queues.get(task["DestinationArn"].rsplit(":", 1)[-1]) if task.get("DestinationArn") else None
+        queues = self.regions.get(task["SourceArn"].split(":")[3], {})      # the task's region, not the caller's
+        source = queues.get(task["SourceArn"].rsplit(":", 1)[-1])
+        source = source if source is not None and source.arn == task["SourceArn"] else None
+        destination = queues.get(task["DestinationArn"].rsplit(":", 1)[-1]) if task.get("DestinationArn") else None
+        if task.get("DestinationArn") and destination is None:
+            task["Status"] = "COMPLETED"          # its destination was deleted: nothing moves (not recorded)
+            return
         if source and not destination and any(not m.source_arn for m in source.messages):
             # a message sent straight to the dead-letter queue has no queue to go back to: the task fails (recorded),
             # and the message it took stays hidden for the queue's visibility timeout
@@ -85,7 +90,7 @@ class Moves:
                     m.visible_at = self.clock.now() + int(source.attrs["VisibilityTimeout"])
             return
         for m in list(source.messages) if source else []:
-            target = destination or self.queues.get(str(m.source_arn).rsplit(":", 1)[-1]) if m.source_arn else destination
+            target = destination or queues.get(str(m.source_arn).rsplit(":", 1)[-1]) if m.source_arn else destination
             if target is not None and m.source_arn and not destination and target.arn != m.source_arn:
                 target = None                     # the queue it came from is gone: the message stays (not a crash)
             if target is None:
@@ -93,6 +98,7 @@ class Moves:
             source.messages.remove(m)
             copy_ = copy.copy(m)
             copy_.message_id, copy_.receive_count, copy_.first_received = str(uuid.uuid4()), 0, None
+            copy_.uid, copy_.duplicate = uuid.uuid4().hex, False
             copy_.source_arn, copy_.visible_at, copy_.handle = None, self.clock.now(), None
             copy_.sent = self.clock.now()
             target.messages.append(copy_)

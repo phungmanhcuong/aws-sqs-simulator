@@ -103,6 +103,8 @@ class Message:
     first_received: Optional[float] = None
     handle: Optional[str] = None
     delivery: set = field(default_factory=set)     # the receipt handles of the current delivery (FIFO)
+    uid: str = field(default_factory=lambda: uuid.uuid4().hex)    # this copy (Faults duplicates share MessageId)
+    duplicate: bool = False                                     # a Faults copy: never duplicated again
 
 
 @dataclass
@@ -257,6 +259,7 @@ class Engine(Moves):
         KmsDataKeyReusePeriodSeconds (300); turning SQS-managed SSE on removes the KMS key."""
         if changes.get("KmsMasterKeyId") == "":            # an empty key turns SSE-KMS off (recorded)
             attrs.pop("KmsMasterKeyId", None)
+            attrs.pop("KmsDataKeyReusePeriodSeconds", None)
         if changes.get("KmsMasterKeyId"):
             attrs["SqsManagedSseEnabled"] = "false"
             attrs.setdefault("KmsDataKeyReusePeriodSeconds", "300")
@@ -767,7 +770,10 @@ class Engine(Moves):
         retried = False
         if attempt is not None and self.clock.now() - q.__dict__.get("attempt_times", {}).get(attempt, -1e18) >= 300:
             q.attempts.pop(attempt, None)                       # an attempt id lasts five minutes (recorded)
-        if attempt is not None and attempt in q.__dict__.get("empty_attempts", set()):
+        empty = q.__dict__.setdefault("empty_attempts", {})
+        if attempt is not None and attempt in empty and self.clock.now() - empty[attempt] >= 300:
+            del empty[attempt]
+        if attempt is not None and attempt in empty:
             raise invalid(f"Value {attempt} for parameter ReceiveRequestAttemptId is invalid. Reason: The "
                           "receiveRequestAttemptId is not valid anymore since the receive call is not retryable.")
         if attempt is not None and attempt in q.attempts:       # the same receive again: the same messages again
@@ -790,10 +796,11 @@ class Engine(Moves):
         now = self.clock.now()
         out = []
         if attempt is not None and not picked and not retried:   # a receive that found nothing cannot be retried
-            q.__dict__.setdefault("empty_attempts", set()).add(attempt)
+            empty[attempt] = self.clock.now()
         if attempt is not None and picked:
             q.attempts[attempt] = [m.message_id for m in picked]
-            q.__dict__.setdefault("attempt_times", {})[attempt] = self.clock.now()
+            if not retried:                      # the five minutes run from the first receive, not from retries
+                q.__dict__.setdefault("attempt_times", {})[attempt] = self.clock.now()
             q.__dict__.setdefault("attempt_params", {})[attempt] = _receive_shape(p)
         for m in picked:
             m.receive_count += 0 if retried else 1
@@ -802,12 +809,13 @@ class Engine(Moves):
             m.received_at = now
             m.handle = "sqssim" + secrets.token_urlsafe(48)
             m.delivery = (m.delivery | {m.handle}) if retried else {m.handle}   # a retried receive keeps the earlier handle
-            q.handles[m.handle] = m.message_id
-            if not q.fifo and self.faults and self.faults.duplicate and self.faults.random.random() < self.faults.duplicate:
+            q.handles[m.handle] = m.uid
+            if not q.fifo and not m.duplicate and self.faults and self.faults.duplicate and \
+                    self.faults.random.random() < self.faults.duplicate:
                 # Faults.duplicate: a second copy stays behind, visible now; deleting this delivery does not delete it
                 q.messages.append(Message(m.message_id, m.body, {k: dict(v) for k, v in m.attributes.items()}, m.sent,
                                           now, m.group, None, None, dict(m.system), receive_count=m.receive_count,
-                                          first_received=m.first_received))
+                                          first_received=m.first_received, source_arn=m.source_arn, duplicate=True))
             self.handles[m.handle] = q.name
             row = {"MessageId": m.message_id, "ReceiptHandle": m.handle, "MD5OfBody": hashlib.md5(m.body.encode()).hexdigest(),
                    "Body": m.body}
@@ -884,8 +892,7 @@ class Engine(Moves):
             raise SqsError("ReceiptHandleIsInvalid", f"The input receipt handle \"{handle}\" is not a valid receipt "
                            "handle." if quoted and BASE64ISH.fullmatch(handle) else "The input receipt handle is invalid.",
                            404)
-        m = next((m for m in q.messages if handle in m.delivery), None) or \
-            next((m for m in q.messages if m.message_id == q.handles[handle]), None)
+        m = next((m for m in q.messages if m.uid == q.handles[handle]), None)
         if m is not None and q.fifo and (handle not in m.delivery or m.visible_at <= self.clock.now()):
             raise SqsError("InvalidParameterValue", f"Value {handle} for parameter ReceiptHandle is invalid. Reason: The "
                                                     "receipt handle has expired.")
