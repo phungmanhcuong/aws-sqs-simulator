@@ -31,11 +31,12 @@ copied from what real Amazon SQS returned for the same calls, and those recordin
 | ⏱️ **A clock you move** | Visibility timeouts, delays, long polling and deduplication windows without `sleep` |
 | 🔁 **FIFO and dead-letter queues** | Message groups, deduplication by id or content, sequence numbers, redrive after `maxReceiveCount` |
 | 🚫 **No silent guesses** | An operation outside its scope raises `NotSimulated` with its name |
+| 🧪 **Test helpers** | pytest fixtures, `inspect()` without receiving, `fail_next()` for throttling, opt-in duplicates and reordering (`Faults`) |
 
 ## Installation
 
 ```bash
-pip install "aws-sqs-simulator @ git+https://github.com/phungmanhcuong/aws-sqs-simulator"
+pip install "aws-sqs-simulator @ git+https://github.com/phungmanhcuong/aws-sqs-simulator@v0.3.0"
 ```
 
 Python 3.10+. The only dependency is `boto3`.
@@ -82,16 +83,15 @@ dead-letter queue holds: ['resize photo 17']
 InvalidParameterValue - Value 901 for parameter DelaySeconds is invalid. Reason: DelaySeconds must be >= 0 and <= 900.
 ```
 
-In pytest:
+In pytest the fixtures come with the package:
 
 ```python
-import boto3, pytest
-from sqs_simulator import Simulator
-
-@pytest.fixture()
-def sqs():
-    with Simulator():
-        yield boto3.client("sqs", region_name="us-east-1", aws_access_key_id="test", aws_secret_access_key="test")
+def test_job_is_retried(sqs_client, sqs_simulator):
+    url = sqs_client.create_queue(QueueName="jobs")["QueueUrl"]
+    sqs_client.send_message(QueueUrl=url, MessageBody="job")
+    sqs_client.receive_message(QueueUrl=url)                  # a worker takes it and crashes
+    sqs_simulator.clock.advance(31)                           # the visibility timeout passes
+    assert sqs_simulator.inspect("jobs").visible_bodies == ["job"]
 ```
 
 ## How it works
@@ -131,12 +131,17 @@ Held-out scenarios (40 scenarios, 329 calls; the engine was frozen before they w
 
 | Guide | What is in it |
 |---|---|
-| [Getting started](docs/getting-started.md) | Install, pytest fixture, the clock, inspecting queues |
-| [Reference](docs/reference.md) | The operations simulated, and `Simulator` |
+| [Getting started](docs/getting-started.md) | Install, pytest fixtures, the clock, inspecting queues |
+| [Recipes](docs/recipes.md) | FIFO, dead-letter queues and redrive, batches, long polling, duplicates, regions, throttling |
+| [Migrating](docs/migrating.md) | From moto or LocalStack; using it next to moto |
+| [Reference](docs/reference.md) | The operations, `Simulator`, `Faults`, `QueueView`, queue attributes |
+| [Errors](docs/errors.md) | Which exception for which situation; batches; `NotSimulated` |
+| [FAQ](docs/faq.md) | aioboto3, threads, freezegun, xdist, policies |
 | [How it works](docs/how-it-works.md) | The botocore hook, the engine, how recordings become tests |
 | [Comparison](docs/comparison.md) | Agreement with real SQS, next to moto and LocalStack |
 | [Real SQS findings](docs/real-sqs-findings.md) | Behaviours of real SQS that surprised the first version of the engine |
 | [Limits](docs/limits.md) | What is not simulated |
+| [Related projects](docs/related.md) | moto, ElasticMQ, goaws, LocalStack, and what their issue trackers showed |
 
 ## Contributing
 

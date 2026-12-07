@@ -24,8 +24,20 @@ sequenceDiagram
 
 | Module | Role |
 |---|---|
-| `engine.py` | queues, messages and the clock; one method per operation, `op_<OperationName>` |
-| `hook.py` | the botocore hook and the `Simulator` class |
+| `engine.py` | queues (per region), messages, the clock and `Faults`; one method per operation, `op_<OperationName>`; `QueueView` |
+| `moves.py` | message move tasks, `AddPermission` / `RemovePermission`, retention |
+| `hook.py` | the botocore hook and the `Simulator` class (`inspect`, `reset`, `fail_next`) |
+| `pytest_plugin.py` | the `sqs_simulator` and `sqs_client` fixtures, registered through the `pytest11` entry point |
+| `__init__.py` | the public names |
+
+## Which clients are answered
+
+`Simulator.start()` replaces botocore's `BaseClient._make_api_call` for the process. The first time any SQS client
+makes a call, the simulator registers two handlers on that client's event system: one keeps the parameters after
+botocore has validated them (`before-parameter-build`), the other answers at `before-call`. So clients created
+before the simulator started are answered too. `stop()` puts `_make_api_call` back and unregisters the handlers from
+every client it touched. The region of a call is the client's region: that is what picks the queue, as on SQS, not
+the host in the queue URL. aiobotocore clients do not go through `_make_api_call` and are not answered.
 
 A message carries the time it becomes visible. Sending with a delay, receiving and changing the visibility all set
 that time; a receive returns the messages whose time has come. Nothing runs in the background.

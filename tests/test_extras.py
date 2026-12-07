@@ -118,3 +118,19 @@ def test_pytest_fixtures(sqs_client, sqs_simulator):
     url = sqs_client.create_queue(QueueName="jobs")["QueueUrl"]
     boto3.client("sqs").send_message(QueueUrl=url, MessageBody="x")    # a client of the code under test: env credentials
     assert sqs_simulator.inspect("jobs").visible_bodies == ["x"]
+
+
+def test_fail_next_counts_and_matches_operation():
+    with Simulator() as sim:
+        sqs = client()
+        url = sqs.create_queue(QueueName="q")["QueueUrl"]
+        sim.fail_next("SendMessage", times=2)
+        sqs.get_queue_attributes(QueueUrl=url, AttributeNames=["All"])       # another operation: not failed
+        for _ in range(2):
+            with pytest.raises(sqs.exceptions.RequestThrottled):
+                sqs.send_message(QueueUrl=url, MessageBody="x")
+        sqs.send_message(QueueUrl=url, MessageBody="x")
+        sim.fail_next(code="AWS.SimpleQueueService.NonExistentQueue", message="The specified queue does not exist.")
+        with pytest.raises(sqs.exceptions.QueueDoesNotExist):
+            sqs.list_queues()
+        assert sim.inspect("q").visible_bodies == ["x"]

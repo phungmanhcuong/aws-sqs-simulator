@@ -3,6 +3,23 @@
 All notable changes to this project are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the project uses [Semantic Versioning](https://semver.org/).
 
+## [0.3.0] - 2026-12-07
+
+### Added
+- Queues per region: the same name in two regions is two queues, and a queue URL of another region is "does not
+  exist" (recorded on real SQS).
+- `QueueDeletedRecently`: a deleted queue's name is refused for 60 seconds of the clock (recorded).
+- `Simulator.inspect(name, region=None)`: a read-only `QueueView` (visible, in flight, delayed) that receives nothing.
+- `Simulator.reset()` and `Simulator.fail_next(...)` (default `RequestThrottled`).
+- `Faults(duplicate, shuffle, short_receive, seed)`: opt-in at-least-once delivery for standard queues.
+- pytest fixtures `sqs_simulator` and `sqs_client` through a `pytest11` entry point.
+- Docs: [recipes](docs/recipes.md), [migrating](docs/migrating.md), [errors](docs/errors.md), [FAQ](docs/faq.md),
+  queue attribute table; every Python block in the guides runs in the tests.
+
+### Changed
+- `docs/limits.md`: the 0.2.0 held-out misses say what was fixed since; the move-task duration in the reference
+  matches the engine (at least one second).
+
 ## [0.2.1] - 2026-12-05
 
 ### Fixed
@@ -46,4 +63,7 @@ First version.
   before the engine was changed for it ([comparison](docs/comparison.md)).
 - [docs/real-sqs-findings.md](docs/real-sqs-findings.md).
 
+[0.3.0]: https://github.com/phungmanhcuong/aws-sqs-simulator/compare/v0.2.1...v0.3.0
+[0.2.1]: https://github.com/phungmanhcuong/aws-sqs-simulator/compare/v0.2.0...v0.2.1
+[0.2.0]: https://github.com/phungmanhcuong/aws-sqs-simulator/compare/v0.1.0...v0.2.0
 [0.1.0]: https://github.com/phungmanhcuong/aws-sqs-simulator/commits/main

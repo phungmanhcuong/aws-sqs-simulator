@@ -32,6 +32,7 @@ class Simulator:
         self.clock = clock or Clock()
         self.engine = Engine(clock=self.clock, faults=faults)
         self.calls: list = []
+        self._failures: list = []          # (operation or "*", SqsError) for fail_next
         self._clients: list = []
         self._original = None
 
@@ -67,10 +68,18 @@ class Simulator:
     __enter__ = start
 
     # -- for tests
+    def fail_next(self, operation: str = "*", code: str = "RequestThrottled",
+                  message: str = "The request was denied due to request throttling.", status: int = 400,
+                  times: int = 1):
+        """Make the next call (of this operation, or any with "*") fail with this error, to test retries and error
+        paths. The call does not reach the engine, as a throttled call does not reach a queue."""
+        self._failures += [(operation, SqsError(code, message, status))] * times
+
     def reset(self):
         """Drop every queue, message, move task and recorded call; the clock and the faults stay."""
         self.engine = Engine(clock=self.clock, faults=self.engine.faults)
         self.calls.clear()
+        self._failures.clear()
 
     def inspect(self, name: str, region: "str | None" = None) -> QueueView:
         """A read-only view of a queue by name: its messages split into visible, in flight and delayed, without
@@ -99,6 +108,10 @@ class Simulator:
         request_id = uuid.uuid4().hex.upper()
         status = 200
         try:
+            failure = next((f for f in self._failures if f[0] in ("*", model.name)), None)
+            if failure is not None:
+                self._failures.remove(failure)
+                raise failure[1]
             parsed = self.engine.call(model.name, api, {"region": context.get("client_region") or "us-east-1"})
         except SqsError as e:
             # real SQS sends the old query code as Code and the exception's shape name as QueryErrorCode; botocore
