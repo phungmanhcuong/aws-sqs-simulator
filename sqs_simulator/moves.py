@@ -12,11 +12,14 @@ ACTIONS = ("SendMessage", "ReceiveMessage", "DeleteMessage", "ChangeMessageVisib
 
 class Moves:
     # -------------------------------------------------------------------------------------- message move tasks
-    def _queue_by_arn(self, arn: str):
+    def _queue_by_arn(self, arn: str, param: str = ""):
         name = str(arn).rsplit(":", 1)[-1]
         q = self.queues.get(name)
         if q is None or q.arn != arn:
             from .engine import NO_QUEUE, SqsError
+            if param:                     # move tasks name the parameter (recorded for SourceArn)
+                raise SqsError("ResourceNotFoundException", f"The resource that you specified for the {param} "
+                                                            "parameter doesn't exist.", 404)
             raise SqsError(*NO_QUEUE)
         return q
 
@@ -29,7 +32,7 @@ class Moves:
 
     def op_StartMessageMoveTask(self, p):
         from .engine import invalid
-        source = self._queue_by_arn(p["SourceArn"])
+        source = self._queue_by_arn(p["SourceArn"], "SourceArn")
         if not self._is_dead_letter_queue(source):
             raise invalid("Source queue must be configured as a Dead Letter Queue.")
         rate = p.get("MaxNumberOfMessagesPerSecond")
@@ -74,7 +77,9 @@ class Moves:
         source = self.queues.get(task["SourceArn"].rsplit(":", 1)[-1])
         destination = self.queues.get(task["DestinationArn"].rsplit(":", 1)[-1]) if task.get("DestinationArn") else None
         for m in list(source.messages) if source else []:
-            target = destination or (self._queue_by_arn(m.source_arn) if m.source_arn else None)
+            target = destination or self.queues.get(str(m.source_arn).rsplit(":", 1)[-1]) if m.source_arn else destination
+            if target is not None and m.source_arn and not destination and target.arn != m.source_arn:
+                target = None                     # the queue it came from is gone: the message stays (not a crash)
             if target is None:
                 continue
             source.messages.remove(m)
@@ -92,7 +97,7 @@ class Moves:
             raise invalid("Value for parameter MaxResults is invalid. Reason: You must enter a number that's between 1 "
                           "and 10.")
         self._settle_moves()
-        source = self._queue_by_arn(p["SourceArn"])
+        source = self._queue_by_arn(p["SourceArn"], "SourceArn")
         rows = [t for t in self.__dict__.get("move_tasks", []) if t["SourceArn"] == source.arn]
         rows = sorted(rows, key=lambda t: -t["StartedTimestamp"])[:p.get("MaxResults", 1)]
         out = []

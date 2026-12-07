@@ -1,0 +1,511 @@
+[
+ {
+  "name": "list_queues_in_pages",
+  "service": "sqs",
+  "steps": [
+   {
+    "op": "CreateQueue",
+    "ok": true,
+    "status": 200,
+    "response": {
+     "QueueUrl": "<endpoint>/<account>/${q1}"
+    }
+   },
+   {
+    "op": "CreateQueue",
+    "ok": true,
+    "status": 200,
+    "response": {
+     "QueueUrl": "<endpoint>/<account>/${q1}0"
+    }
+   },
+   {
+    "op": "CreateQueue",
+    "ok": true,
+    "status": 200,
+    "response": {
+     "QueueUrl": "<endpoint>/<account>/${q1}1"
+    }
+   },
+   {
+    "op": "ListQueues",
+    "ok": true,
+    "status": 200,
+    "response": {
+     "QueueUrls": [
+      "<endpoint>/<account>/${q1}",
+      "<endpoint>/<account>/${q1}0"
+     ],
+     "NextToken": "<Token#1>"
+    }
+   },
+   {
+    "op": "ListQueues",
+    "ok": true,
+    "status": 200,
+    "response": {
+     "QueueUrls": [
+      "<endpoint>/<account>/${q1}1"
+     ]
+    }
+   },
+   {
+    "op": "ListQueues",
+    "ok": true,
+    "status": 200,
+    "response": {
+     "QueueUrls": [
+      "<endpoint>/<account>/${q1}",
+      "<endpoint>/<account>/${q1}0",
+      "<endpoint>/<account>/${q1}1"
+     ]
+    }
+   },
+   {
+    "op": "ListQueues",
+    "ok": true,
+    "status": 200,
+    "response": {
+     "QueueUrls": [
+      "<endpoint>/<account>/${q1}",
+      "<endpoint>/<account>/${q1}0",
+      "<endpoint>/<account>/${q1}1"
+     ]
+    }
+   }
+  ]
+ },
+ {
+  "name": "change_visibility_of_a_message_not_in_flight",
+  "service": "sqs",
+  "steps": [
+   {
+    "op": "CreateQueue",
+    "ok": true,
+    "status": 200,
+    "response": {
+     "QueueUrl": "<endpoint>/<account>/${q1}"
+    }
+   },
+   {
+    "op": "SendMessage",
+    "ok": true,
+    "status": 200,
+    "response": {
+     "MD5OfMessageBody": "0cc175b9c0f1b6a831c399e269772661",
+     "MessageId": "<MessageId#1>"
+    }
+   },
+   {
+    "op": "ReceiveMessage",
+    "ok": true,
+    "status": 200,
+    "response": {
+     "Messages": [
+      {
+       "MessageId": "<MessageId#1>",
+       "ReceiptHandle": "<ReceiptHandle#2>",
+       "MD5OfBody": "0cc175b9c0f1b6a831c399e269772661",
+       "Body": "a"
+      }
+     ]
+    }
+   },
+   {
+    "wait": 4.0
+   },
+   {
+    "op": "ChangeMessageVisibility",
+    "ok": true,
+    "status": 200,
+    "response": {}
+   },
+   {
+    "op": "ChangeMessageVisibilityBatch",
+    "ok": true,
+    "status": 200,
+    "response": {
+     "Successful": [
+      {
+       "Id": "x"
+      }
+     ]
+    }
+   },
+   {
+    "op": "ReceiveMessage",
+    "ok": true,
+    "status": 200,
+    "response": {}
+   },
+   {
+    "op": "ChangeMessageVisibility",
+    "ok": false,
+    "status": null,
+    "error": {
+     "Code": "<unresolved-reference>",
+     "Message": "'Messages'"
+    }
+   },
+   {
+    "op": "ChangeMessageVisibility",
+    "ok": false,
+    "status": null,
+    "error": {
+     "Code": "<unresolved-reference>",
+     "Message": "'Messages'"
+    }
+   }
+  ]
+ },
+ {
+  "name": "move_task_with_unknown_arns",
+  "service": "sqs",
+  "steps": [
+   {
+    "op": "CreateQueue",
+    "ok": true,
+    "status": 200,
+    "response": {
+     "QueueUrl": "<endpoint>/<account>/${q1}"
+    }
+   },
+   {
+    "op": "GetQueueAttributes",
+    "ok": true,
+    "status": 200,
+    "response": {
+     "Attributes": {
+      "QueueArn": "arn:aws:sqs:ap-southeast-1:<account>:${q1}"
+     }
+    }
+   },
+   {
+    "op": "StartMessageMoveTask",
+    "ok": false,
+    "status": 404,
+    "error": {
+     "Code": "ResourceNotFoundException",
+     "Message": "The resource that you specified for the SourceArn parameter doesn't exist."
+    }
+   },
+   {
+    "op": "ListMessageMoveTasks",
+    "ok": false,
+    "status": 404,
+    "error": {
+     "Code": "ResourceNotFoundException",
+     "Message": "The resource that you specified for the SourceArn parameter doesn't exist."
+    }
+   },
+   {
+    "op": "CancelMessageMoveTask",
+    "ok": false,
+    "status": 400,
+    "error": {
+     "Code": "InvalidParameterValue",
+     "Message": "Value for parameter TaskHandle is invalid."
+    }
+   }
+  ]
+ },
+ {
+  "name": "kms_and_sqs_managed_encryption",
+  "service": "sqs",
+  "steps": [
+   {
+    "op": "CreateQueue",
+    "ok": true,
+    "status": 200,
+    "response": {
+     "QueueUrl": "<endpoint>/<account>/${q1}"
+    }
+   },
+   {
+    "op": "GetQueueAttributes",
+    "ok": true,
+    "status": 200,
+    "response": {
+     "Attributes": {
+      "QueueArn": "arn:aws:sqs:ap-southeast-1:<account>:${q1}",
+      "ApproximateNumberOfMessages": "0",
+      "ApproximateNumberOfMessagesNotVisible": "0",
+      "ApproximateNumberOfMessagesDelayed": "0",
+      "CreatedTimestamp": "<time>",
+      "LastModifiedTimestamp": "<time>",
+      "VisibilityTimeout": "30",
+      "MaximumMessageSize": "1048576",
+      "MessageRetentionPeriod": "345600",
+      "DelaySeconds": "0",
+      "ReceiveMessageWaitTimeSeconds": "0",
+      "KmsMasterKeyId": "alias/aws/sqs",
+      "KmsDataKeyReusePeriodSeconds": "300",
+      "SqsManagedSseEnabled": "false"
+     }
+    }
+   },
+   {
+    "op": "SetQueueAttributes",
+    "ok": true,
+    "status": 200,
+    "response": {}
+   },
+   {
+    "op": "GetQueueAttributes",
+    "ok": true,
+    "status": 200,
+    "response": {
+     "Attributes": {
+      "SqsManagedSseEnabled": "true"
+     }
+    }
+   },
+   {
+    "op": "CreateQueue",
+    "ok": false,
+    "status": 400,
+    "error": {
+     "Code": "InvalidAttributeName",
+     "Message": "You can use one type of server-side encryption (SSE) at one time. You can either enable KMS SSE or SQS SSE."
+    }
+   },
+   {
+    "op": "CreateQueue",
+    "ok": true,
+    "status": 200,
+    "response": {
+     "QueueUrl": "<endpoint>/<account>/${q2}"
+    }
+   },
+   {
+    "op": "SetQueueAttributes",
+    "ok": true,
+    "status": 200,
+    "response": {}
+   },
+   {
+    "op": "GetQueueAttributes",
+    "ok": true,
+    "status": 200,
+    "response": {
+     "Attributes": {
+      "QueueArn": "arn:aws:sqs:ap-southeast-1:<account>:${q2}",
+      "ApproximateNumberOfMessages": "0",
+      "ApproximateNumberOfMessagesNotVisible": "0",
+      "ApproximateNumberOfMessagesDelayed": "0",
+      "CreatedTimestamp": "<time>",
+      "LastModifiedTimestamp": "<time>",
+      "VisibilityTimeout": "30",
+      "MaximumMessageSize": "1048576",
+      "MessageRetentionPeriod": "345600",
+      "DelaySeconds": "0",
+      "ReceiveMessageWaitTimeSeconds": "0",
+      "KmsMasterKeyId": "alias/aws/sqs",
+      "KmsDataKeyReusePeriodSeconds": "300",
+      "SqsManagedSseEnabled": "false"
+     }
+    }
+   }
+  ]
+ },
+ {
+  "name": "fifo_delay_zero_and_queue_delay_change",
+  "service": "sqs",
+  "steps": [
+   {
+    "op": "CreateQueue",
+    "ok": true,
+    "status": 200,
+    "response": {
+     "QueueUrl": "<endpoint>/<account>/${q1}"
+    }
+   },
+   {
+    "op": "SendMessage",
+    "ok": true,
+    "status": 200,
+    "response": {
+     "MD5OfMessageBody": "d02c4c4cde7ae76252540d116a40f23a",
+     "MessageId": "<MessageId#1>",
+     "SequenceNumber": "<SequenceNumber#2>"
+    }
+   },
+   {
+    "op": "SendMessage",
+    "ok": true,
+    "status": 200,
+    "response": {
+     "MD5OfMessageBody": "ac7938d40cfc2307e2bf325d28e7884e",
+     "MessageId": "<MessageId#3>",
+     "SequenceNumber": "<SequenceNumber#4>"
+    }
+   },
+   {
+    "op": "SetQueueAttributes",
+    "ok": true,
+    "status": 200,
+    "response": {}
+   },
+   {
+    "op": "ReceiveMessage",
+    "ok": true,
+    "status": 200,
+    "response": {}
+   },
+   {
+    "op": "CreateQueue",
+    "ok": true,
+    "status": 200,
+    "response": {
+     "QueueUrl": "<endpoint>/<account>/${q2}"
+    }
+   },
+   {
+    "op": "SendMessage",
+    "ok": true,
+    "status": 200,
+    "response": {
+     "MD5OfMessageBody": "d2229cc70e64ae7c07361778573c4e0c",
+     "MessageId": "<MessageId#5>"
+    }
+   },
+   {
+    "op": "SetQueueAttributes",
+    "ok": true,
+    "status": 200,
+    "response": {}
+   },
+   {
+    "op": "ReceiveMessage",
+    "ok": true,
+    "status": 200,
+    "response": {}
+   }
+  ]
+ },
+ {
+  "name": "attempt_id_on_standard_and_old_attempt_on_fifo",
+  "service": "sqs",
+  "steps": [
+   {
+    "op": "CreateQueue",
+    "ok": true,
+    "status": 200,
+    "response": {
+     "QueueUrl": "<endpoint>/<account>/${q1}"
+    }
+   },
+   {
+    "op": "SendMessage",
+    "ok": true,
+    "status": 200,
+    "response": {
+     "MD5OfMessageBody": "03c7c0ace395d80182db07ae2c30f034",
+     "MessageId": "<MessageId#1>"
+    }
+   },
+   {
+    "op": "ReceiveMessage",
+    "ok": true,
+    "status": 200,
+    "response": {
+     "Messages": [
+      {
+       "MessageId": "<MessageId#1>",
+       "ReceiptHandle": "<ReceiptHandle#2>",
+       "MD5OfBody": "03c7c0ace395d80182db07ae2c30f034",
+       "Body": "s"
+      }
+     ]
+    }
+   },
+   {
+    "op": "ReceiveMessage",
+    "ok": true,
+    "status": 200,
+    "response": {}
+   },
+   {
+    "op": "CreateQueue",
+    "ok": true,
+    "status": 200,
+    "response": {
+     "QueueUrl": "<endpoint>/<account>/${q2}"
+    }
+   },
+   {
+    "op": "SendMessage",
+    "ok": true,
+    "status": 200,
+    "response": {
+     "MD5OfMessageBody": "8fa14cdd754f91cc6554c9e71929cce7",
+     "MessageId": "<MessageId#3>",
+     "SequenceNumber": "<SequenceNumber#4>"
+    }
+   },
+   {
+    "op": "ReceiveMessage",
+    "ok": true,
+    "status": 200,
+    "response": {
+     "Messages": [
+      {
+       "MessageId": "<MessageId#3>",
+       "ReceiptHandle": "<ReceiptHandle#5>",
+       "MD5OfBody": "8fa14cdd754f91cc6554c9e71929cce7",
+       "Body": "f"
+      }
+     ]
+    }
+   },
+   {
+    "wait": 305.0
+   },
+   {
+    "op": "ReceiveMessage",
+    "ok": true,
+    "status": 200,
+    "response": {}
+   }
+  ]
+ },
+ {
+  "name": "redrive_to_a_queue_in_another_region",
+  "service": "sqs",
+  "steps": [
+   {
+    "op": "CreateQueue",
+    "ok": true,
+    "status": 200,
+    "response": {
+     "QueueUrl": "<endpoint>/<account>/${q2}"
+    }
+   },
+   {
+    "op": "GetQueueAttributes",
+    "ok": true,
+    "status": 200,
+    "response": {
+     "Attributes": {
+      "QueueArn": "arn:aws:sqs:us-west-2:<account>:${q2}"
+     }
+    }
+   },
+   {
+    "op": "CreateQueue",
+    "ok": false,
+    "status": 400,
+    "error": {
+     "Code": "InvalidParameterValue",
+     "Message": "Value {\"deadLetterTargetArn\":\"arn:aws:sqs:us-west-2:<account>:${q2}\",\"maxReceiveCount\":3} for parameter RedrivePolicy is invalid. Reason: Dead-letter target must be in same region as the source."
+    }
+   },
+   {
+    "op": "DeleteQueue",
+    "ok": true,
+    "status": 200,
+    "response": {}
+   }
+  ]
+ }
+]

@@ -214,6 +214,9 @@ class Engine(Moves):
         return q
 
     def _check_attrs(self, attrs: dict, fifo: bool, creating: bool, queue_arn: str = "") -> dict:
+        if attrs.get("KmsMasterKeyId") and str(attrs.get("SqsManagedSseEnabled", "")).lower() == "true":
+            raise SqsError("InvalidAttributeName", "You can use one type of server-side encryption (SSE) at one time. You "
+                                                   "can either enable KMS SSE or SQS SSE.")
         out = {}
         for name, value in attrs.items():
             if name == "FifoQueue" and creating and fifo:
@@ -245,6 +248,18 @@ class Engine(Moves):
             else:
                 raise SqsError("InvalidAttributeName", f"Unknown Attribute {name}.")
         return out
+
+    @staticmethod
+    def _sse(attrs: dict, changes: dict) -> dict:
+        """One kind of server-side encryption at a time (recorded): a KMS key turns SQS-managed SSE off and brings
+        KmsDataKeyReusePeriodSeconds (300); turning SQS-managed SSE on removes the KMS key."""
+        if changes.get("KmsMasterKeyId"):
+            attrs["SqsManagedSseEnabled"] = "false"
+            attrs.setdefault("KmsDataKeyReusePeriodSeconds", "300")
+        elif str(changes.get("SqsManagedSseEnabled", "")).lower() == "true":
+            attrs.pop("KmsMasterKeyId", None)
+            attrs.pop("KmsDataKeyReusePeriodSeconds", None)
+        return attrs
 
     @staticmethod
     def _redrive_allow(raw: str) -> str:
@@ -294,6 +309,8 @@ class Engine(Moves):
                       "both inclusive.") from None
         if not re.fullmatch(r"arn:aws[a-z-]*:sqs:[a-z0-9-]+:\d{12}:[A-Za-z0-9_.-]+", arn):
             raise bad("Invalid value for deadLetterTargetArn.")
+        if arn.split(":")[3] != self.region:
+            raise bad("Dead-letter target must be in same region as the source.")
         if arn.split(":")[4:5] != [ACCOUNT]:
             raise invalid(f"Value {raw} for parameter RedrivePolicy is invalid. Reason: Dead-letter target owner should "
                           "be same as the source.")
@@ -351,6 +368,7 @@ class Engine(Moves):
                                                      "for tags ")
             return {"QueueUrl": q.url}
         checked = {k: v for k, v in checked.items() if v is not None}
+        checked = self._sse({**DEFAULTS, **checked}, checked)
         now = self.clock.now()
         if now - self.deleted.get((self.region, name), -1e18) < 60:
             raise SqsError("AWS.SimpleQueueService.QueueDeletedRecently", "You must wait 60 seconds after deleting a "
@@ -387,7 +405,13 @@ class Engine(Moves):
                           "and 1000.")
         prefix = p.get("QueueNamePrefix") or ""
         urls = [q.url for n, q in sorted(self.queues.items()) if n.startswith(prefix)]
-        return {"QueueUrls": urls} if urls else {}
+        start = int(p["NextToken"][4:]) if str(p.get("NextToken") or "").startswith("sim-") else 0
+        size = p.get("MaxResults") or 1000                 # pages only when MaxResults is given (recorded)
+        page = urls[start:start + size]
+        out = {"QueueUrls": page} if page else {}
+        if p.get("MaxResults") and start + size < len(urls):
+            out["NextToken"] = f"sim-{start + size}"
+        return out
 
     def op_GetQueueAttributes(self, p):
         q = self._queue(p)
@@ -426,6 +450,7 @@ class Engine(Moves):
                 q.attrs.pop(k, None)
             else:
                 q.attrs[k] = v
+        self._sse(q.attrs, changes)
         q.modified = self.clock.now()
         return {}
 
@@ -539,6 +564,7 @@ class Engine(Moves):
             if delay:
                 raise invalid(f"Value {delay} for parameter DelaySeconds is invalid. Reason: The request include "
                               "parameter that is not valid for this queue type.")
+            delay = None                    # DelaySeconds=0 is accepted on a FIFO queue, and the queue's delay applies
             scope = (group, dedup) if q.attrs.get("DeduplicationScope") == "messageGroup" else dedup
             seen = q.dedup.get(scope)
             if seen is not None and seen[2] > now:      # within five minutes: the first message's ids again
@@ -718,6 +744,8 @@ class Engine(Moves):
                           "ReceiveRequestAttemptId can only include alphanumeric and punctuation characters. 1 to 128 in "
                           "length.")
         retried = False
+        if attempt is not None and self.clock.now() - q.__dict__.get("attempt_times", {}).get(attempt, -1e18) >= 300:
+            q.attempts.pop(attempt, None)                       # an attempt id lasts five minutes (recorded)
         if attempt is not None and attempt in q.attempts:       # the same receive again: the same messages again
             now = self.clock.now()
             picked = [m for m in q.messages if m.message_id in q.attempts[attempt]]
@@ -739,6 +767,7 @@ class Engine(Moves):
         out = []
         if attempt is not None and picked:
             q.attempts[attempt] = [m.message_id for m in picked]
+            q.__dict__.setdefault("attempt_times", {})[attempt] = self.clock.now()
             q.__dict__.setdefault("attempt_params", {})[attempt] = _receive_shape(p)
         for m in picked:
             m.receive_count += 0 if retried else 1

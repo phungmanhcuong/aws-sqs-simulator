@@ -1,0 +1,67 @@
+[
+ {"name": "list_queues_in_pages", "service": "sqs", "resources": {"q1": "queue", "q10": "queue", "q11": "queue"}, "steps": [
+  {"op": "CreateQueue", "params": {"QueueName": "${q1}"}},
+  {"op": "CreateQueue", "params": {"QueueName": "${q10}"}},
+  {"op": "CreateQueue", "params": {"QueueName": "${q11}"}},
+  {"op": "ListQueues", "params": {"QueueNamePrefix": "${q1}", "MaxResults": 2}},
+  {"op": "ListQueues", "params": {"QueueNamePrefix": "${q1}", "MaxResults": 2, "NextToken": "${3.NextToken}"}},
+  {"op": "ListQueues", "params": {"QueueNamePrefix": "${q1}"}},
+  {"op": "ListQueues", "params": {"QueueNamePrefix": "${q1}", "MaxResults": 3}}
+ ]},
+ {"name": "change_visibility_of_a_message_not_in_flight", "service": "sqs", "resources": {"q1": "queue"}, "steps": [
+  {"op": "CreateQueue", "params": {"QueueName": "${q1}", "Attributes": {"VisibilityTimeout": "2"}}},
+  {"op": "SendMessage", "params": {"QueueUrl": "${0.QueueUrl}", "MessageBody": "a"}},
+  {"op": "ReceiveMessage", "params": {"QueueUrl": "${0.QueueUrl}"}},
+  {"sleep": 4},
+  {"op": "ChangeMessageVisibility", "params": {"QueueUrl": "${0.QueueUrl}", "ReceiptHandle": "${2.Messages.0.ReceiptHandle}", "VisibilityTimeout": 30}},
+  {"op": "ChangeMessageVisibilityBatch", "params": {"QueueUrl": "${0.QueueUrl}", "Entries": [{"Id": "x", "ReceiptHandle": "${2.Messages.0.ReceiptHandle}", "VisibilityTimeout": 30}]}},
+  {"op": "ReceiveMessage", "params": {"QueueUrl": "${0.QueueUrl}"}},
+  {"op": "ChangeMessageVisibility", "params": {"QueueUrl": "${0.QueueUrl}", "ReceiptHandle": "${6.Messages.0.ReceiptHandle}", "VisibilityTimeout": 0}},
+  {"op": "ChangeMessageVisibility", "params": {"QueueUrl": "${0.QueueUrl}", "ReceiptHandle": "${6.Messages.0.ReceiptHandle}", "VisibilityTimeout": 30}}
+ ]},
+ {"name": "move_task_with_unknown_arns", "service": "sqs", "resources": {"q1": "queue", "q2": "queue"}, "steps": [
+  {"op": "CreateQueue", "params": {"QueueName": "${q1}"}},
+  {"op": "GetQueueAttributes", "params": {"QueueUrl": "${0.QueueUrl}", "AttributeNames": ["QueueArn"]}},
+  {"op": "StartMessageMoveTask", "params": {"SourceArn": "arn:aws:sqs:ap-southeast-1:123456789012:${q2}"}},
+  {"op": "ListMessageMoveTasks", "params": {"SourceArn": "arn:aws:sqs:ap-southeast-1:123456789012:${q2}"}},
+  {"op": "CancelMessageMoveTask", "params": {"TaskHandle": "bm90LWEtdGFzaw=="}}
+ ]},
+ {"name": "kms_and_sqs_managed_encryption", "service": "sqs", "resources": {"q1": "queue", "q2": "queue"}, "steps": [
+  {"op": "CreateQueue", "params": {"QueueName": "${q1}", "Attributes": {"KmsMasterKeyId": "alias/aws/sqs"}}},
+  {"op": "GetQueueAttributes", "params": {"QueueUrl": "${0.QueueUrl}", "AttributeNames": ["All"]}},
+  {"op": "SetQueueAttributes", "params": {"QueueUrl": "${0.QueueUrl}", "Attributes": {"SqsManagedSseEnabled": "true"}}},
+  {"op": "GetQueueAttributes", "params": {"QueueUrl": "${0.QueueUrl}", "AttributeNames": ["SqsManagedSseEnabled", "KmsMasterKeyId"]}},
+  {"op": "CreateQueue", "params": {"QueueName": "${q2}", "Attributes": {"KmsMasterKeyId": "alias/aws/sqs", "SqsManagedSseEnabled": "true"}}},
+  {"op": "CreateQueue", "params": {"QueueName": "${q2}", "Attributes": {"SqsManagedSseEnabled": "false"}}},
+  {"op": "SetQueueAttributes", "params": {"QueueUrl": "${5.QueueUrl}", "Attributes": {"KmsMasterKeyId": "alias/aws/sqs"}}},
+  {"op": "GetQueueAttributes", "params": {"QueueUrl": "${5.QueueUrl}", "AttributeNames": ["All"]}}
+ ]},
+ {"name": "fifo_delay_zero_and_queue_delay_change", "service": "sqs", "resources": {"q1": "fifo", "q2": "queue"}, "steps": [
+  {"op": "CreateQueue", "params": {"QueueName": "${q1}", "Attributes": {"FifoQueue": "true", "ContentBasedDeduplication": "true", "DelaySeconds": "5"}}},
+  {"op": "SendMessage", "params": {"QueueUrl": "${0.QueueUrl}", "MessageBody": "zero", "MessageGroupId": "g", "DelaySeconds": 0}},
+  {"op": "SendMessage", "params": {"QueueUrl": "${0.QueueUrl}", "MessageBody": "plain", "MessageGroupId": "g"}},
+  {"op": "SetQueueAttributes", "params": {"QueueUrl": "${0.QueueUrl}", "Attributes": {"DelaySeconds": "0"}}},
+  {"op": "ReceiveMessage", "params": {"QueueUrl": "${0.QueueUrl}"}},
+  {"op": "CreateQueue", "params": {"QueueName": "${q2}", "Attributes": {"DelaySeconds": "5"}}},
+  {"op": "SendMessage", "params": {"QueueUrl": "${5.QueueUrl}", "MessageBody": "std"}},
+  {"op": "SetQueueAttributes", "params": {"QueueUrl": "${5.QueueUrl}", "Attributes": {"DelaySeconds": "0"}}},
+  {"op": "ReceiveMessage", "params": {"QueueUrl": "${5.QueueUrl}"}}
+ ]},
+ {"name": "attempt_id_on_standard_and_old_attempt_on_fifo", "service": "sqs", "resources": {"q1": "queue", "q2": "fifo"}, "steps": [
+  {"op": "CreateQueue", "params": {"QueueName": "${q1}"}},
+  {"op": "SendMessage", "params": {"QueueUrl": "${0.QueueUrl}", "MessageBody": "s"}},
+  {"op": "ReceiveMessage", "params": {"QueueUrl": "${0.QueueUrl}", "ReceiveRequestAttemptId": "try-1"}},
+  {"op": "ReceiveMessage", "params": {"QueueUrl": "${0.QueueUrl}", "ReceiveRequestAttemptId": "try-1"}},
+  {"op": "CreateQueue", "params": {"QueueName": "${q2}", "Attributes": {"FifoQueue": "true", "ContentBasedDeduplication": "true", "VisibilityTimeout": "600"}}},
+  {"op": "SendMessage", "params": {"QueueUrl": "${4.QueueUrl}", "MessageBody": "f", "MessageGroupId": "g"}},
+  {"op": "ReceiveMessage", "params": {"QueueUrl": "${4.QueueUrl}", "ReceiveRequestAttemptId": "try-2"}},
+  {"sleep": 305},
+  {"op": "ReceiveMessage", "params": {"QueueUrl": "${4.QueueUrl}", "ReceiveRequestAttemptId": "try-2"}}
+ ]},
+ {"name": "redrive_to_a_queue_in_another_region", "service": "sqs", "resources": {"q1": "queue", "q2": "queue"}, "steps": [
+  {"op": "CreateQueue", "params": {"QueueName": "${q2}"}, "region": "us-west-2"},
+  {"op": "GetQueueAttributes", "params": {"QueueUrl": "${0.QueueUrl}", "AttributeNames": ["QueueArn"]}, "region": "us-west-2"},
+  {"op": "CreateQueue", "params": {"QueueName": "${q1}", "Attributes": {"RedrivePolicy": "{\"deadLetterTargetArn\":\"${1.Attributes.QueueArn}\",\"maxReceiveCount\":3}"}}},
+  {"op": "DeleteQueue", "params": {"QueueUrl": "${0.QueueUrl}"}, "region": "us-west-2"}
+ ]}
+]
