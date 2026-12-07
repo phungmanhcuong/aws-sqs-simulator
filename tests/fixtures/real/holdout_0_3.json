@@ -1,0 +1,2876 @@
+[
+ {
+  "name": "recreate_deleted_queue_after_cooldown_clears_state",
+  "service": "sqs",
+  "steps": [
+   {
+    "op": "CreateQueue",
+    "ok": true,
+    "status": 200,
+    "response": {
+     "QueueUrl": "https://sqs.ap-southeast-1.amazonaws.com/${account}/${q1}"
+    }
+   },
+   {
+    "op": "AddPermission",
+    "ok": true,
+    "status": 200,
+    "response": {}
+   },
+   {
+    "op": "SendMessage",
+    "ok": true,
+    "status": 200,
+    "response": {
+     "MD5OfMessageBody": "36f34fd8319cf30f8e132ef294c616af",
+     "MessageId": "<MessageId#1>"
+    }
+   },
+   {
+    "op": "DeleteQueue",
+    "ok": true,
+    "status": 200,
+    "response": {}
+   },
+   {
+    "wait": 62.0
+   },
+   {
+    "op": "GetQueueUrl",
+    "ok": false,
+    "status": 400,
+    "error": {
+     "Code": "AWS.SimpleQueueService.NonExistentQueue",
+     "Message": "The specified queue does not exist."
+    }
+   },
+   {
+    "op": "ListQueues",
+    "ok": true,
+    "status": 200,
+    "response": {}
+   },
+   {
+    "op": "CreateQueue",
+    "ok": true,
+    "status": 200,
+    "response": {
+     "QueueUrl": "https://sqs.ap-southeast-1.amazonaws.com/${account}/${q1}"
+    }
+   },
+   {
+    "op": "GetQueueAttributes",
+    "ok": true,
+    "status": 200,
+    "response": {
+     "Attributes": {
+      "VisibilityTimeout": "30",
+      "SqsManagedSseEnabled": "true"
+     }
+    }
+   },
+   {
+    "op": "ListQueueTags",
+    "ok": true,
+    "status": 200,
+    "response": {}
+   },
+   {
+    "op": "ReceiveMessage",
+    "ok": true,
+    "status": 200,
+    "response": {}
+   },
+   {
+    "op": "ListQueues",
+    "ok": true,
+    "status": 200,
+    "response": {}
+   }
+  ]
+ },
+ {
+  "name": "recreate_deleted_fifo_queue_after_cooldown_clears_dedup",
+  "service": "sqs",
+  "steps": [
+   {
+    "op": "CreateQueue",
+    "ok": true,
+    "status": 200,
+    "response": {
+     "QueueUrl": "<endpoint>/<account>/${q1}"
+    }
+   },
+   {
+    "op": "SendMessage",
+    "ok": true,
+    "status": 200,
+    "response": {
+     "MD5OfMessageBody": "afc1c41c9dd465221381ee2c3922ec12",
+     "MessageId": "<MessageId#1>",
+     "SequenceNumber": "<SequenceNumber#2>"
+    }
+   },
+   {
+    "op": "DeleteQueue",
+    "ok": true,
+    "status": 200,
+    "response": {}
+   },
+   {
+    "wait": 62.0
+   },
+   {
+    "op": "CreateQueue",
+    "ok": true,
+    "status": 200,
+    "response": {
+     "QueueUrl": "<endpoint>/<account>/${q1}"
+    }
+   },
+   {
+    "op": "GetQueueAttributes",
+    "ok": true,
+    "status": 200,
+    "response": {
+     "Attributes": {
+      "FifoQueue": "true",
+      "ContentBasedDeduplication": "false"
+     }
+    }
+   },
+   {
+    "op": "SendMessage",
+    "ok": false,
+    "status": 400,
+    "error": {
+     "Code": "InvalidParameterValue",
+     "Message": "The queue should either have ContentBasedDeduplication enabled or MessageDeduplicationId provided explicitly"
+    }
+   },
+   {
+    "op": "SendMessage",
+    "ok": true,
+    "status": 200,
+    "response": {
+     "MD5OfMessageBody": "afc1c41c9dd465221381ee2c3922ec12",
+     "MessageId": "<MessageId#3>",
+     "SequenceNumber": "<SequenceNumber#4>"
+    }
+   },
+   {
+    "op": "ReceiveMessage",
+    "ok": true,
+    "status": 200,
+    "response": {
+     "Messages": [
+      {
+       "MessageId": "<MessageId#3>",
+       "ReceiptHandle": "<ReceiptHandle#5>",
+       "MD5OfBody": "afc1c41c9dd465221381ee2c3922ec12",
+       "Body": "same-body"
+      }
+     ]
+    }
+   },
+   {
+    "op": "DeleteMessage",
+    "ok": true,
+    "status": 200,
+    "response": {}
+   }
+  ]
+ },
+ {
+  "name": "recreate_deleted_queue_within_60s_different_attrs_and_tags",
+  "service": "sqs",
+  "steps": [
+   {
+    "op": "CreateQueue",
+    "ok": true,
+    "status": 200,
+    "response": {
+     "QueueUrl": "<endpoint>/<account>/${q1}"
+    }
+   },
+   {
+    "op": "DeleteQueue",
+    "ok": true,
+    "status": 200,
+    "response": {}
+   },
+   {
+    "wait": 2.0
+   },
+   {
+    "op": "CreateQueue",
+    "ok": false,
+    "status": 400,
+    "error": {
+     "Code": "AWS.SimpleQueueService.QueueDeletedRecently",
+     "Message": "You must wait 60 seconds after deleting a queue before you can create another with the same name."
+    }
+   },
+   {
+    "op": "CreateQueue",
+    "ok": false,
+    "status": 400,
+    "error": {
+     "Code": "AWS.SimpleQueueService.QueueDeletedRecently",
+     "Message": "You must wait 60 seconds after deleting a queue before you can create another with the same name."
+    }
+   },
+   {
+    "op": "GetQueueUrl",
+    "ok": false,
+    "status": 400,
+    "error": {
+     "Code": "AWS.SimpleQueueService.NonExistentQueue",
+     "Message": "The specified queue does not exist."
+    }
+   },
+   {
+    "op": "ListQueueTags",
+    "ok": false,
+    "status": 400,
+    "error": {
+     "Code": "AWS.SimpleQueueService.NonExistentQueue",
+     "Message": "The specified queue does not exist."
+    }
+   }
+  ]
+ },
+ {
+  "name": "delete_queue_and_immediate_recreate_in_other_region",
+  "service": "sqs",
+  "steps": [
+   {
+    "op": "CreateQueue",
+    "ok": true,
+    "status": 200,
+    "response": {
+     "QueueUrl": "<endpoint>/<account>/${q1}"
+    }
+   },
+   {
+    "op": "DeleteQueue",
+    "ok": true,
+    "status": 200,
+    "response": {}
+   },
+   {
+    "op": "CreateQueue",
+    "ok": true,
+    "status": 200,
+    "response": {
+     "QueueUrl": "<endpoint>/<account>/${q1}"
+    }
+   },
+   {
+    "op": "ListQueueTags",
+    "ok": true,
+    "status": 200,
+    "response": {
+     "Tags": {
+      "region": "west"
+     }
+    }
+   },
+   {
+    "op": "SendMessage",
+    "ok": true,
+    "status": 200,
+    "response": {
+     "MD5OfMessageBody": "33def753be15ee95a243cebc600c3e3b",
+     "MessageId": "<MessageId#1>"
+    }
+   },
+   {
+    "op": "ReceiveMessage",
+    "ok": true,
+    "status": 200,
+    "response": {
+     "Messages": [
+      {
+       "MessageId": "<MessageId#1>",
+       "ReceiptHandle": "<ReceiptHandle#2>",
+       "MD5OfBody": "33def753be15ee95a243cebc600c3e3b",
+       "Body": "west-ok"
+      }
+     ]
+    }
+   },
+   {
+    "op": "DeleteMessage",
+    "ok": true,
+    "status": 200,
+    "response": {}
+   },
+   {
+    "op": "CreateQueue",
+    "ok": false,
+    "status": 400,
+    "error": {
+     "Code": "AWS.SimpleQueueService.QueueDeletedRecently",
+     "Message": "You must wait 60 seconds after deleting a queue before you can create another with the same name."
+    }
+   },
+   {
+    "op": "GetQueueUrl",
+    "ok": true,
+    "status": 200,
+    "response": {
+     "QueueUrl": "<endpoint>/<account>/${q1}"
+    }
+   }
+  ]
+ },
+ {
+  "name": "recreate_deleted_queue_then_delete_again_restarts_cooldown",
+  "service": "sqs",
+  "steps": [
+   {
+    "op": "CreateQueue",
+    "ok": true,
+    "status": 200,
+    "response": {
+     "QueueUrl": "<endpoint>/<account>/${q1}"
+    }
+   },
+   {
+    "op": "DeleteQueue",
+    "ok": true,
+    "status": 200,
+    "response": {}
+   },
+   {
+    "wait": 62.0
+   },
+   {
+    "op": "CreateQueue",
+    "ok": true,
+    "status": 200,
+    "response": {
+     "QueueUrl": "<endpoint>/<account>/${q1}"
+    }
+   },
+   {
+    "op": "DeleteQueue",
+    "ok": true,
+    "status": 200,
+    "response": {}
+   },
+   {
+    "op": "CreateQueue",
+    "ok": false,
+    "status": 400,
+    "error": {
+     "Code": "AWS.SimpleQueueService.QueueDeletedRecently",
+     "Message": "You must wait 60 seconds after deleting a queue before you can create another with the same name."
+    }
+   },
+   {
+    "op": "DeleteQueue",
+    "ok": false,
+    "status": 400,
+    "error": {
+     "Code": "AWS.SimpleQueueService.NonExistentQueue",
+     "Message": "The specified queue does not exist."
+    }
+   },
+   {
+    "op": "GetQueueUrl",
+    "ok": false,
+    "status": 400,
+    "error": {
+     "Code": "AWS.SimpleQueueService.NonExistentQueue",
+     "Message": "The specified queue does not exist."
+    }
+   }
+  ]
+ },
+ {
+  "name": "delete_dlq_source_queue_and_recreate_after_cooldown",
+  "service": "sqs",
+  "steps": [
+   {
+    "op": "CreateQueue",
+    "ok": true,
+    "status": 200,
+    "response": {
+     "QueueUrl": "<endpoint>/<account>/${q1}"
+    }
+   },
+   {
+    "op": "CreateQueue",
+    "ok": true,
+    "status": 200,
+    "response": {
+     "QueueUrl": "<endpoint>/<account>/${q2}"
+    }
+   },
+   {
+    "op": "GetQueueAttributes",
+    "ok": true,
+    "status": 200,
+    "response": {
+     "Attributes": {
+      "QueueArn": "arn:aws:sqs:ap-southeast-1:<account>:${q1}"
+     }
+    }
+   },
+   {
+    "op": "SetQueueAttributes",
+    "ok": true,
+    "status": 200,
+    "response": {}
+   },
+   {
+    "op": "ListDeadLetterSourceQueues",
+    "ok": true,
+    "status": 200,
+    "response": {
+     "queueUrls": [
+      "<endpoint>/<account>/${q2}"
+     ]
+    }
+   },
+   {
+    "op": "DeleteQueue",
+    "ok": true,
+    "status": 200,
+    "response": {}
+   },
+   {
+    "wait": 62.0
+   },
+   {
+    "op": "ListDeadLetterSourceQueues",
+    "ok": true,
+    "status": 200,
+    "response": {}
+   },
+   {
+    "op": "CreateQueue",
+    "ok": true,
+    "status": 200,
+    "response": {
+     "QueueUrl": "<endpoint>/<account>/${q2}"
+    }
+   },
+   {
+    "op": "ListDeadLetterSourceQueues",
+    "ok": true,
+    "status": 200,
+    "response": {}
+   },
+   {
+    "op": "StartMessageMoveTask",
+    "ok": false,
+    "status": 400,
+    "error": {
+     "Code": "InvalidParameterValue",
+     "Message": "Source queue must be configured as a Dead Letter Queue."
+    }
+   },
+   {
+    "op": "GetQueueAttributes",
+    "ok": true,
+    "status": 200,
+    "response": {}
+   }
+  ]
+ },
+ {
+  "name": "delete_dlq_leaves_source_redrive_policy_intact",
+  "service": "sqs",
+  "steps": [
+   {
+    "op": "CreateQueue",
+    "ok": true,
+    "status": 200,
+    "response": {
+     "QueueUrl": "<endpoint>/<account>/${q1}"
+    }
+   },
+   {
+    "op": "CreateQueue",
+    "ok": true,
+    "status": 200,
+    "response": {
+     "QueueUrl": "<endpoint>/<account>/${q2}"
+    }
+   },
+   {
+    "op": "GetQueueAttributes",
+    "ok": true,
+    "status": 200,
+    "response": {
+     "Attributes": {
+      "QueueArn": "arn:aws:sqs:ap-southeast-1:<account>:${q1}"
+     }
+    }
+   },
+   {
+    "op": "SetQueueAttributes",
+    "ok": true,
+    "status": 200,
+    "response": {}
+   },
+   {
+    "op": "TagQueue",
+    "ok": true,
+    "status": 200,
+    "response": {}
+   },
+   {
+    "op": "DeleteQueue",
+    "ok": true,
+    "status": 200,
+    "response": {}
+   },
+   {
+    "wait": 3.0
+   },
+   {
+    "op": "ListDeadLetterSourceQueues",
+    "ok": false,
+    "status": 400,
+    "error": {
+     "Code": "AWS.SimpleQueueService.NonExistentQueue",
+     "Message": "The specified queue does not exist."
+    }
+   },
+   {
+    "op": "ListQueueTags",
+    "ok": false,
+    "status": 400,
+    "error": {
+     "Code": "AWS.SimpleQueueService.NonExistentQueue",
+     "Message": "The specified queue does not exist."
+    }
+   },
+   {
+    "op": "GetQueueUrl",
+    "ok": false,
+    "status": 400,
+    "error": {
+     "Code": "AWS.SimpleQueueService.NonExistentQueue",
+     "Message": "The specified queue does not exist."
+    }
+   },
+   {
+    "op": "GetQueueAttributes",
+    "ok": true,
+    "status": 200,
+    "response": {
+     "Attributes": {
+      "RedrivePolicy": "{\"deadLetterTargetArn\":\"arn:aws:sqs:ap-southeast-1:<account>:${q1}\",\"maxReceiveCount\":1}"
+     }
+    }
+   }
+  ]
+ },
+ {
+  "name": "deleted_queue_rejects_batches_and_double_delete",
+  "service": "sqs",
+  "steps": [
+   {
+    "op": "CreateQueue",
+    "ok": true,
+    "status": 200,
+    "response": {
+     "QueueUrl": "<endpoint>/<account>/${q1}"
+    }
+   },
+   {
+    "op": "SendMessage",
+    "ok": true,
+    "status": 200,
+    "response": {
+     "MD5OfMessageBody": "ae7be26cdaa742ca148068d5ac90eaca",
+     "MessageId": "<MessageId#1>"
+    }
+   },
+   {
+    "op": "ReceiveMessage",
+    "ok": true,
+    "status": 200,
+    "response": {
+     "Messages": [
+      {
+       "MessageId": "<MessageId#1>",
+       "ReceiptHandle": "<ReceiptHandle#2>",
+       "MD5OfBody": "ae7be26cdaa742ca148068d5ac90eaca",
+       "Body": "m1"
+      }
+     ]
+    }
+   },
+   {
+    "op": "DeleteQueue",
+    "ok": true,
+    "status": 200,
+    "response": {}
+   },
+   {
+    "wait": 3.0
+   },
+   {
+    "op": "DeleteQueue",
+    "ok": false,
+    "status": 400,
+    "error": {
+     "Code": "AWS.SimpleQueueService.NonExistentQueue",
+     "Message": "The specified queue does not exist."
+    }
+   },
+   {
+    "op": "SendMessageBatch",
+    "ok": false,
+    "status": 400,
+    "error": {
+     "Code": "AWS.SimpleQueueService.NonExistentQueue",
+     "Message": "The specified queue does not exist."
+    }
+   },
+   {
+    "op": "DeleteMessageBatch",
+    "ok": false,
+    "status": 400,
+    "error": {
+     "Code": "AWS.SimpleQueueService.NonExistentQueue",
+     "Message": "The specified queue does not exist."
+    }
+   },
+   {
+    "op": "ChangeMessageVisibilityBatch",
+    "ok": false,
+    "status": 400,
+    "error": {
+     "Code": "AWS.SimpleQueueService.NonExistentQueue",
+     "Message": "The specified queue does not exist."
+    }
+   },
+   {
+    "op": "PurgeQueue",
+    "ok": false,
+    "status": 400,
+    "error": {
+     "Code": "AWS.SimpleQueueService.NonExistentQueue",
+     "Message": "The specified queue does not exist."
+    }
+   }
+  ]
+ },
+ {
+  "name": "list_queues_mixed_standard_and_fifo_prefix_paging",
+  "service": "sqs",
+  "steps": [
+   {
+    "op": "CreateQueue",
+    "ok": true,
+    "status": 200,
+    "response": {
+     "QueueUrl": "<endpoint>/<account>/${q1}"
+    }
+   },
+   {
+    "op": "CreateQueue",
+    "ok": true,
+    "status": 200,
+    "response": {
+     "QueueUrl": "<endpoint>/<account>/${q1}0.fifo"
+    }
+   },
+   {
+    "op": "CreateQueue",
+    "ok": true,
+    "status": 200,
+    "response": {
+     "QueueUrl": "<endpoint>/<account>/${q1}1"
+    }
+   },
+   {
+    "op": "ListQueues",
+    "ok": true,
+    "status": 200,
+    "response": {
+     "QueueUrls": [
+      "<endpoint>/<account>/${q1}",
+      "<endpoint>/<account>/${q1}0.fifo",
+      "<endpoint>/<account>/${q1}1"
+     ]
+    }
+   },
+   {
+    "op": "ListQueues",
+    "ok": true,
+    "status": 200,
+    "response": {
+     "QueueUrls": [
+      "<endpoint>/<account>/${q1}",
+      "<endpoint>/<account>/${q1}0.fifo"
+     ],
+     "NextToken": "<Token#1>"
+    }
+   },
+   {
+    "op": "ListQueues",
+    "ok": true,
+    "status": 200,
+    "response": {
+     "QueueUrls": [
+      "<endpoint>/<account>/${q1}1"
+     ]
+    }
+   },
+   {
+    "op": "ListQueues",
+    "ok": true,
+    "status": 200,
+    "response": {
+     "QueueUrls": [
+      "<endpoint>/<account>/${q1}"
+     ],
+     "NextToken": "<Token#2>"
+    }
+   }
+  ]
+ },
+ {
+  "name": "same_name_queue_in_two_regions_isolated_state",
+  "service": "sqs",
+  "steps": [
+   {
+    "op": "CreateQueue",
+    "ok": true,
+    "status": 200,
+    "response": {
+     "QueueUrl": "<endpoint>/<account>/${q1}"
+    }
+   },
+   {
+    "op": "CreateQueue",
+    "ok": true,
+    "status": 200,
+    "response": {
+     "QueueUrl": "<endpoint>/<account>/${q1}"
+    }
+   },
+   {
+    "op": "GetQueueUrl",
+    "ok": true,
+    "status": 200,
+    "response": {
+     "QueueUrl": "<endpoint>/<account>/${q1}"
+    }
+   },
+   {
+    "op": "GetQueueUrl",
+    "ok": true,
+    "status": 200,
+    "response": {
+     "QueueUrl": "<endpoint>/<account>/${q1}"
+    }
+   },
+   {
+    "op": "GetQueueAttributes",
+    "ok": true,
+    "status": 200,
+    "response": {
+     "Attributes": {
+      "VisibilityTimeout": "30",
+      "QueueArn": "arn:aws:sqs:ap-southeast-1:<account>:${q1}"
+     }
+    }
+   },
+   {
+    "op": "GetQueueAttributes",
+    "ok": true,
+    "status": 200,
+    "response": {
+     "Attributes": {
+      "VisibilityTimeout": "90",
+      "QueueArn": "arn:aws:sqs:us-west-2:<account>:${q1}"
+     }
+    }
+   },
+   {
+    "op": "ListQueueTags",
+    "ok": true,
+    "status": 200,
+    "response": {
+     "Tags": {
+      "r": "ap"
+     }
+    }
+   },
+   {
+    "op": "ListQueueTags",
+    "ok": true,
+    "status": 200,
+    "response": {
+     "Tags": {
+      "r": "us"
+     }
+    }
+   },
+   {
+    "op": "SendMessage",
+    "ok": true,
+    "status": 200,
+    "response": {
+     "MD5OfMessageBody": "5de5bf1363ef34a78355473d13df25d2",
+     "MessageId": "<MessageId#1>"
+    }
+   },
+   {
+    "op": "ReceiveMessage",
+    "ok": true,
+    "status": 200,
+    "response": {}
+   },
+   {
+    "op": "SendMessage",
+    "ok": true,
+    "status": 200,
+    "response": {
+     "MD5OfMessageBody": "562dc03f4003915568bb25bf7af1817c",
+     "MessageId": "<MessageId#2>"
+    }
+   },
+   {
+    "op": "ReceiveMessage",
+    "ok": true,
+    "status": 200,
+    "response": {
+     "Messages": [
+      {
+       "MessageId": "<MessageId#1>",
+       "ReceiptHandle": "<ReceiptHandle#3>",
+       "MD5OfBody": "5de5bf1363ef34a78355473d13df25d2",
+       "Body": "ap-only"
+      }
+     ]
+    }
+   },
+   {
+    "op": "ReceiveMessage",
+    "ok": true,
+    "status": 200,
+    "response": {
+     "Messages": [
+      {
+       "MessageId": "<MessageId#2>",
+       "ReceiptHandle": "<ReceiptHandle#4>",
+       "MD5OfBody": "562dc03f4003915568bb25bf7af1817c",
+       "Body": "us-only"
+      }
+     ]
+    }
+   },
+   {
+    "op": "DeleteQueue",
+    "ok": true,
+    "status": 200,
+    "response": {}
+   },
+   {
+    "op": "GetQueueUrl",
+    "ok": true,
+    "status": 200,
+    "response": {
+     "QueueUrl": "<endpoint>/<account>/${q1}"
+    }
+   }
+  ]
+ },
+ {
+  "name": "cross_region_queue_url_rejected_across_ops",
+  "service": "sqs",
+  "steps": [
+   {
+    "op": "CreateQueue",
+    "ok": true,
+    "status": 200,
+    "response": {
+     "QueueUrl": "<endpoint>/<account>/${q1}"
+    }
+   },
+   {
+    "op": "SendMessage",
+    "ok": true,
+    "status": 200,
+    "response": {
+     "MD5OfMessageBody": "99be1ee67a0137092d3d112c0620c552",
+     "MessageId": "<MessageId#1>"
+    }
+   },
+   {
+    "op": "ReceiveMessage",
+    "ok": true,
+    "status": 200,
+    "response": {
+     "Messages": [
+      {
+       "MessageId": "<MessageId#1>",
+       "ReceiptHandle": "<ReceiptHandle#2>",
+       "MD5OfBody": "99be1ee67a0137092d3d112c0620c552",
+       "Body": "stay"
+      }
+     ]
+    }
+   },
+   {
+    "op": "GetQueueAttributes",
+    "ok": false,
+    "status": 400,
+    "error": {
+     "Code": "AWS.SimpleQueueService.NonExistentQueue",
+     "Message": "The specified queue does not exist."
+    }
+   },
+   {
+    "op": "SetQueueAttributes",
+    "ok": false,
+    "status": 400,
+    "error": {
+     "Code": "AWS.SimpleQueueService.NonExistentQueue",
+     "Message": "The specified queue does not exist."
+    }
+   },
+   {
+    "op": "SendMessageBatch",
+    "ok": false,
+    "status": 400,
+    "error": {
+     "Code": "AWS.SimpleQueueService.NonExistentQueue",
+     "Message": "The specified queue does not exist."
+    }
+   },
+   {
+    "op": "DeleteMessage",
+    "ok": false,
+    "status": 400,
+    "error": {
+     "Code": "AWS.SimpleQueueService.NonExistentQueue",
+     "Message": "The specified queue does not exist."
+    }
+   },
+   {
+    "op": "TagQueue",
+    "ok": false,
+    "status": 400,
+    "error": {
+     "Code": "AWS.SimpleQueueService.NonExistentQueue",
+     "Message": "The specified queue does not exist."
+    }
+   },
+   {
+    "op": "UntagQueue",
+    "ok": false,
+    "status": 400,
+    "error": {
+     "Code": "AWS.SimpleQueueService.NonExistentQueue",
+     "Message": "The specified queue does not exist."
+    }
+   },
+   {
+    "op": "ListQueueTags",
+    "ok": false,
+    "status": 400,
+    "error": {
+     "Code": "AWS.SimpleQueueService.NonExistentQueue",
+     "Message": "The specified queue does not exist."
+    }
+   },
+   {
+    "op": "PurgeQueue",
+    "ok": false,
+    "status": 400,
+    "error": {
+     "Code": "AWS.SimpleQueueService.NonExistentQueue",
+     "Message": "The specified queue does not exist."
+    }
+   },
+   {
+    "op": "DeleteQueue",
+    "ok": false,
+    "status": 400,
+    "error": {
+     "Code": "AWS.SimpleQueueService.NonExistentQueue",
+     "Message": "The specified queue does not exist."
+    }
+   },
+   {
+    "op": "GetQueueAttributes",
+    "ok": true,
+    "status": 200,
+    "response": {
+     "Attributes": {
+      "VisibilityTimeout": "30"
+     }
+    }
+   },
+   {
+    "op": "ListQueueTags",
+    "ok": true,
+    "status": 200,
+    "response": {
+     "Tags": {
+      "keep": "yes"
+     }
+    }
+   }
+  ]
+ },
+ {
+  "name": "cross_region_redrive_policy_rejected_on_set_and_create",
+  "service": "sqs",
+  "steps": [
+   {
+    "op": "CreateQueue",
+    "ok": true,
+    "status": 200,
+    "response": {
+     "QueueUrl": "<endpoint>/<account>/${q1}"
+    }
+   },
+   {
+    "op": "GetQueueAttributes",
+    "ok": true,
+    "status": 200,
+    "response": {
+     "Attributes": {
+      "QueueArn": "arn:aws:sqs:us-west-2:<account>:${q1}"
+     }
+    }
+   },
+   {
+    "op": "CreateQueue",
+    "ok": true,
+    "status": 200,
+    "response": {
+     "QueueUrl": "<endpoint>/<account>/${q2}"
+    }
+   },
+   {
+    "op": "SetQueueAttributes",
+    "ok": false,
+    "status": 400,
+    "error": {
+     "Code": "InvalidParameterValue",
+     "Message": "Value {\"deadLetterTargetArn\":\"arn:aws:sqs:us-west-2:<account>:${q1}\",\"maxReceiveCount\":1} for parameter RedrivePolicy is invalid. Reason: Dead-letter target must be in same region as the source."
+    }
+   },
+   {
+    "op": "CreateQueue",
+    "ok": false,
+    "status": 400,
+    "error": {
+     "Code": "InvalidParameterValue",
+     "Message": "Value {\"deadLetterTargetArn\":\"arn:aws:sqs:us-west-2:<account>:${q1}\",\"maxReceiveCount\":1} for parameter RedrivePolicy is invalid. Reason: Dead-letter target must be in same region as the source."
+    }
+   },
+   {
+    "op": "GetQueueAttributes",
+    "ok": true,
+    "status": 200,
+    "response": {}
+   },
+   {
+    "op": "ListDeadLetterSourceQueues",
+    "ok": true,
+    "status": 200,
+    "response": {}
+   }
+  ]
+ },
+ {
+  "name": "cross_region_redrive_allow_policy_source_arn",
+  "service": "sqs",
+  "steps": [
+   {
+    "op": "CreateQueue",
+    "ok": true,
+    "status": 200,
+    "response": {
+     "QueueUrl": "<endpoint>/<account>/${q1}"
+    }
+   },
+   {
+    "op": "CreateQueue",
+    "ok": true,
+    "status": 200,
+    "response": {
+     "QueueUrl": "<endpoint>/<account>/${q2}"
+    }
+   },
+   {
+    "op": "GetQueueAttributes",
+    "ok": true,
+    "status": 200,
+    "response": {
+     "Attributes": {
+      "QueueArn": "arn:aws:sqs:us-west-2:<account>:${q2}"
+     }
+    }
+   },
+   {
+    "op": "SetQueueAttributes",
+    "ok": false,
+    "status": 400,
+    "error": {
+     "Code": "InvalidParameterValue",
+     "Message": "Value {\"redrivePermission\":\"byQueue\",\"sourceQueueArns\":[\"arn:aws:sqs:us-west-2:<account>:${q2}\"]} for parameter RedriveAllowPolicy is invalid. Reason: Amazon SQS can't create the redrive allow policy. All source queue ARNs must be in the same region as the current SQS queue."
+    }
+   },
+   {
+    "op": "GetQueueAttributes",
+    "ok": true,
+    "status": 200,
+    "response": {}
+   },
+   {
+    "op": "SetQueueAttributes",
+    "ok": true,
+    "status": 200,
+    "response": {}
+   }
+  ]
+ },
+ {
+  "name": "cross_region_list_queues_paging_and_get_queue_url",
+  "service": "sqs",
+  "steps": [
+   {
+    "op": "CreateQueue",
+    "ok": true,
+    "status": 200,
+    "response": {
+     "QueueUrl": "<endpoint>/<account>/${q1}"
+    }
+   },
+   {
+    "op": "CreateQueue",
+    "ok": true,
+    "status": 200,
+    "response": {
+     "QueueUrl": "<endpoint>/<account>/${q1}0"
+    }
+   },
+   {
+    "op": "CreateQueue",
+    "ok": true,
+    "status": 200,
+    "response": {
+     "QueueUrl": "<endpoint>/<account>/${q1}1"
+    }
+   },
+   {
+    "op": "ListQueues",
+    "ok": true,
+    "status": 200,
+    "response": {
+     "QueueUrls": [
+      "<endpoint>/<account>/${q1}"
+     ],
+     "NextToken": "<Token#1>"
+    }
+   },
+   {
+    "op": "ListQueues",
+    "ok": true,
+    "status": 200,
+    "response": {
+     "QueueUrls": [
+      "<endpoint>/<account>/${q1}1"
+     ]
+    }
+   },
+   {
+    "op": "ListQueues",
+    "ok": true,
+    "status": 200,
+    "response": {
+     "QueueUrls": [
+      "<endpoint>/<account>/${q1}0"
+     ]
+    }
+   },
+   {
+    "op": "GetQueueUrl",
+    "ok": false,
+    "status": 400,
+    "error": {
+     "Code": "AWS.SimpleQueueService.NonExistentQueue",
+     "Message": "The specified queue does not exist."
+    }
+   },
+   {
+    "op": "GetQueueUrl",
+    "ok": false,
+    "status": 400,
+    "error": {
+     "Code": "AWS.SimpleQueueService.NonExistentQueue",
+     "Message": "The specified queue does not exist."
+    }
+   }
+  ]
+ },
+ {
+  "name": "cross_region_message_move_task_source_and_destination",
+  "service": "sqs",
+  "steps": [
+   {
+    "op": "CreateQueue",
+    "ok": true,
+    "status": 200,
+    "response": {
+     "QueueUrl": "<endpoint>/<account>/${q1}"
+    }
+   },
+   {
+    "op": "CreateQueue",
+    "ok": true,
+    "status": 200,
+    "response": {
+     "QueueUrl": "<endpoint>/<account>/${q2}"
+    }
+   },
+   {
+    "op": "GetQueueAttributes",
+    "ok": true,
+    "status": 200,
+    "response": {
+     "Attributes": {
+      "QueueArn": "arn:aws:sqs:ap-southeast-1:<account>:${q1}"
+     }
+    }
+   },
+   {
+    "op": "SetQueueAttributes",
+    "ok": true,
+    "status": 200,
+    "response": {}
+   },
+   {
+    "op": "CreateQueue",
+    "ok": true,
+    "status": 200,
+    "response": {
+     "QueueUrl": "<endpoint>/<account>/${q3}"
+    }
+   },
+   {
+    "op": "GetQueueAttributes",
+    "ok": true,
+    "status": 200,
+    "response": {
+     "Attributes": {
+      "QueueArn": "arn:aws:sqs:us-west-2:<account>:${q3}"
+     }
+    }
+   },
+   {
+    "op": "StartMessageMoveTask",
+    "ok": false,
+    "status": 404,
+    "error": {
+     "Code": "ResourceNotFoundException",
+     "Message": "The resource that you specified for the DestinationArn parameter doesn't exist."
+    }
+   },
+   {
+    "op": "StartMessageMoveTask",
+    "ok": false,
+    "status": 404,
+    "error": {
+     "Code": "ResourceNotFoundException",
+     "Message": "The resource that you specified for the SourceArn parameter doesn't exist."
+    }
+   },
+   {
+    "op": "ListMessageMoveTasks",
+    "ok": false,
+    "status": 404,
+    "error": {
+     "Code": "ResourceNotFoundException",
+     "Message": "The resource that you specified for the SourceArn parameter doesn't exist."
+    }
+   },
+   {
+    "op": "ListMessageMoveTasks",
+    "ok": true,
+    "status": 200,
+    "response": {}
+   }
+  ]
+ },
+ {
+  "name": "list_queues_exact_boundary_and_invalid_params",
+  "service": "sqs",
+  "steps": [
+   {
+    "op": "CreateQueue",
+    "ok": true,
+    "status": 200,
+    "response": {
+     "QueueUrl": "<endpoint>/<account>/${q1}"
+    }
+   },
+   {
+    "op": "CreateQueue",
+    "ok": true,
+    "status": 200,
+    "response": {
+     "QueueUrl": "<endpoint>/<account>/${q1}0"
+    }
+   },
+   {
+    "op": "CreateQueue",
+    "ok": true,
+    "status": 200,
+    "response": {
+     "QueueUrl": "<endpoint>/<account>/${q1}1"
+    }
+   },
+   {
+    "op": "ListQueues",
+    "ok": true,
+    "status": 200,
+    "response": {
+     "QueueUrls": [
+      "<endpoint>/<account>/${q1}",
+      "<endpoint>/<account>/${q1}0",
+      "<endpoint>/<account>/${q1}1"
+     ]
+    }
+   },
+   {
+    "op": "ListQueues",
+    "ok": true,
+    "status": 200,
+    "response": {
+     "QueueUrls": [
+      "<endpoint>/<account>/${q1}",
+      "<endpoint>/<account>/${q1}0",
+      "<endpoint>/<account>/${q1}1"
+     ]
+    }
+   },
+   {
+    "op": "ListQueues",
+    "ok": true,
+    "status": 200,
+    "response": {
+     "QueueUrls": [
+      "<endpoint>/<account>/${q1}",
+      "<endpoint>/<account>/${q1}0",
+      "<endpoint>/<account>/${q1}1"
+     ]
+    }
+   },
+   {
+    "op": "ListQueues",
+    "ok": false,
+    "status": 400,
+    "error": {
+     "Code": "InvalidParameterValue",
+     "Message": "Value for parameter MaxResults is invalid. Reason: MaxResults must be an integer between 1 and 1000."
+    }
+   },
+   {
+    "op": "ListQueues",
+    "ok": false,
+    "status": 400,
+    "error": {
+     "Code": "InvalidParameterValue",
+     "Message": "Invalid or expired next token."
+    }
+   },
+   {
+    "op": "ListQueues",
+    "ok": false,
+    "status": 400,
+    "error": {
+     "Code": "InvalidParameterValue",
+     "Message": "Invalid or expired next token."
+    }
+   }
+  ]
+ },
+ {
+  "name": "list_queues_next_token_without_max_results_and_changed_params",
+  "service": "sqs",
+  "steps": [
+   {
+    "op": "CreateQueue",
+    "ok": true,
+    "status": 200,
+    "response": {
+     "QueueUrl": "<endpoint>/<account>/${q1}"
+    }
+   },
+   {
+    "op": "CreateQueue",
+    "ok": true,
+    "status": 200,
+    "response": {
+     "QueueUrl": "<endpoint>/<account>/${q1}0"
+    }
+   },
+   {
+    "op": "CreateQueue",
+    "ok": true,
+    "status": 200,
+    "response": {
+     "QueueUrl": "<endpoint>/<account>/${q1}1"
+    }
+   },
+   {
+    "op": "ListQueues",
+    "ok": true,
+    "status": 200,
+    "response": {
+     "QueueUrls": [
+      "<endpoint>/<account>/${q1}"
+     ],
+     "NextToken": "<Token#1>"
+    }
+   },
+   {
+    "op": "ListQueues",
+    "ok": false,
+    "status": 400,
+    "error": {
+     "Code": "InvalidParameterValue",
+     "Message": "MaxResults is a mandatory parameter when you provide a value for NextToken."
+    }
+   },
+   {
+    "op": "ListQueues",
+    "ok": true,
+    "status": 200,
+    "response": {
+     "QueueUrls": [
+      "<endpoint>/<account>/${q1}0",
+      "<endpoint>/<account>/${q1}1"
+     ]
+    }
+   },
+   {
+    "op": "ListQueues",
+    "ok": false,
+    "status": 400,
+    "error": {
+     "Code": "InvalidParameterValue",
+     "Message": "Invalid NextToken value. If you are passing in NextToken, you must not change the other request parameters."
+    }
+   },
+   {
+    "op": "ListQueues",
+    "ok": true,
+    "status": 200,
+    "response": {
+     "QueueUrls": [
+      "<endpoint>/<account>/${q1}0"
+     ],
+     "NextToken": "<Token#2>"
+    }
+   }
+  ]
+ },
+ {
+  "name": "list_dead_letter_source_queues_paging_and_redrive_clear",
+  "service": "sqs",
+  "steps": [
+   {
+    "op": "CreateQueue",
+    "ok": true,
+    "status": 200,
+    "response": {
+     "QueueUrl": "<endpoint>/<account>/${q1}"
+    }
+   },
+   {
+    "op": "CreateQueue",
+    "ok": true,
+    "status": 200,
+    "response": {
+     "QueueUrl": "<endpoint>/<account>/${q2}"
+    }
+   },
+   {
+    "op": "CreateQueue",
+    "ok": true,
+    "status": 200,
+    "response": {
+     "QueueUrl": "<endpoint>/<account>/${q3}"
+    }
+   },
+   {
+    "op": "GetQueueAttributes",
+    "ok": true,
+    "status": 200,
+    "response": {
+     "Attributes": {
+      "QueueArn": "arn:aws:sqs:ap-southeast-1:<account>:${q1}"
+     }
+    }
+   },
+   {
+    "op": "SetQueueAttributes",
+    "ok": true,
+    "status": 200,
+    "response": {}
+   },
+   {
+    "op": "SetQueueAttributes",
+    "ok": true,
+    "status": 200,
+    "response": {}
+   },
+   {
+    "op": "ListDeadLetterSourceQueues",
+    "ok": true,
+    "status": 200,
+    "response": {
+     "queueUrls": [
+      "<endpoint>/<account>/${q2}",
+      "<endpoint>/<account>/${q3}"
+     ]
+    }
+   },
+   {
+    "op": "ListDeadLetterSourceQueues",
+    "ok": true,
+    "status": 200,
+    "response": {
+     "queueUrls": [
+      "<endpoint>/<account>/${q2}"
+     ],
+     "NextToken": "<Token#1>"
+    }
+   },
+   {
+    "op": "ListDeadLetterSourceQueues",
+    "ok": true,
+    "status": 200,
+    "response": {
+     "queueUrls": [
+      "<endpoint>/<account>/${q3}"
+     ]
+    }
+   },
+   {
+    "op": "ListDeadLetterSourceQueues",
+    "ok": true,
+    "status": 200,
+    "response": {
+     "queueUrls": [
+      "<endpoint>/<account>/${q2}",
+      "<endpoint>/<account>/${q3}"
+     ]
+    }
+   },
+   {
+    "op": "SetQueueAttributes",
+    "ok": true,
+    "status": 200,
+    "response": {}
+   },
+   {
+    "op": "ListDeadLetterSourceQueues",
+    "ok": true,
+    "status": 200,
+    "response": {
+     "queueUrls": [
+      "<endpoint>/<account>/${q2}"
+     ],
+     "NextToken": "<Token#2>"
+    }
+   },
+   {
+    "op": "ListDeadLetterSourceQueues",
+    "ok": true,
+    "status": 200,
+    "response": {}
+   },
+   {
+    "op": "ListDeadLetterSourceQueues",
+    "ok": true,
+    "status": 200,
+    "response": {
+     "queueUrls": [
+      "<endpoint>/<account>/${q2}",
+      "<endpoint>/<account>/${q3}"
+     ]
+    }
+   }
+  ]
+ },
+ {
+  "name": "move_task_after_redrive_policy_cleared_on_only_source",
+  "service": "sqs",
+  "steps": [
+   {
+    "op": "CreateQueue",
+    "ok": true,
+    "status": 200,
+    "response": {
+     "QueueUrl": "<endpoint>/<account>/${q1}"
+    }
+   },
+   {
+    "op": "CreateQueue",
+    "ok": true,
+    "status": 200,
+    "response": {
+     "QueueUrl": "<endpoint>/<account>/${q2}"
+    }
+   },
+   {
+    "op": "GetQueueAttributes",
+    "ok": true,
+    "status": 200,
+    "response": {
+     "Attributes": {
+      "QueueArn": "arn:aws:sqs:ap-southeast-1:<account>:${q1}"
+     }
+    }
+   },
+   {
+    "op": "GetQueueAttributes",
+    "ok": true,
+    "status": 200,
+    "response": {
+     "Attributes": {
+      "QueueArn": "arn:aws:sqs:ap-southeast-1:<account>:${q2}"
+     }
+    }
+   },
+   {
+    "op": "SetQueueAttributes",
+    "ok": true,
+    "status": 200,
+    "response": {}
+   },
+   {
+    "op": "ListDeadLetterSourceQueues",
+    "ok": true,
+    "status": 200,
+    "response": {
+     "queueUrls": [
+      "<endpoint>/<account>/${q2}"
+     ]
+    }
+   },
+   {
+    "op": "SetQueueAttributes",
+    "ok": true,
+    "status": 200,
+    "response": {}
+   },
+   {
+    "op": "ListDeadLetterSourceQueues",
+    "ok": true,
+    "status": 200,
+    "response": {
+     "queueUrls": [
+      "<endpoint>/<account>/${q2}"
+     ]
+    }
+   },
+   {
+    "op": "StartMessageMoveTask",
+    "ok": false,
+    "status": 400,
+    "error": {
+     "Code": "InvalidParameterValue",
+     "Message": "Source queue must be configured as a Dead Letter Queue."
+    }
+   },
+   {
+    "op": "StartMessageMoveTask",
+    "ok": false,
+    "status": 400,
+    "error": {
+     "Code": "InvalidParameterValue",
+     "Message": "Source queue must be configured as a Dead Letter Queue."
+    }
+   },
+   {
+    "op": "ListMessageMoveTasks",
+    "ok": true,
+    "status": 200,
+    "response": {}
+   }
+  ]
+ },
+ {
+  "name": "move_task_direct_message_in_dlq_without_destination_fails",
+  "service": "sqs",
+  "steps": [
+   {
+    "op": "CreateQueue",
+    "ok": true,
+    "status": 200,
+    "response": {
+     "QueueUrl": "<endpoint>/<account>/${q1}"
+    }
+   },
+   {
+    "op": "CreateQueue",
+    "ok": true,
+    "status": 200,
+    "response": {
+     "QueueUrl": "<endpoint>/<account>/${q2}"
+    }
+   },
+   {
+    "op": "GetQueueAttributes",
+    "ok": true,
+    "status": 200,
+    "response": {
+     "Attributes": {
+      "QueueArn": "arn:aws:sqs:ap-southeast-1:<account>:${q1}"
+     }
+    }
+   },
+   {
+    "op": "SetQueueAttributes",
+    "ok": true,
+    "status": 200,
+    "response": {}
+   },
+   {
+    "op": "SendMessage",
+    "ok": true,
+    "status": 200,
+    "response": {
+     "MD5OfMessageBody": "396d7bdcb40171cf6a2f634453d8fdf8",
+     "MessageId": "<MessageId#1>"
+    }
+   },
+   {
+    "op": "StartMessageMoveTask",
+    "ok": true,
+    "status": 200,
+    "response": {
+     "TaskHandle": "<TaskHandle#2>"
+    }
+   },
+   {
+    "wait": 6.0
+   },
+   {
+    "op": "ListMessageMoveTasks",
+    "ok": true,
+    "status": 200,
+    "response": {
+     "Results": [
+      {
+       "Status": "FAILED",
+       "SourceArn": "arn:aws:sqs:ap-southeast-1:<account>:${q1}",
+       "ApproximateNumberOfMessagesMoved": 0,
+       "ApproximateNumberOfMessagesToMove": 1,
+       "FailureReason": "CouldNotDetermineMessageSource",
+       "StartedTimestamp": "<time>"
+      }
+     ]
+    }
+   },
+   {
+    "op": "ReceiveMessage",
+    "ok": true,
+    "status": 200,
+    "response": {}
+   },
+   {
+    "op": "ReceiveMessage",
+    "ok": true,
+    "status": 200,
+    "response": {}
+   }
+  ]
+ },
+ {
+  "name": "move_task_custom_destination_and_self_destination_rejected",
+  "service": "sqs",
+  "steps": [
+   {
+    "op": "CreateQueue",
+    "ok": true,
+    "status": 200,
+    "response": {
+     "QueueUrl": "<endpoint>/<account>/${q1}"
+    }
+   },
+   {
+    "op": "CreateQueue",
+    "ok": true,
+    "status": 200,
+    "response": {
+     "QueueUrl": "<endpoint>/<account>/${q2}"
+    }
+   },
+   {
+    "op": "CreateQueue",
+    "ok": true,
+    "status": 200,
+    "response": {
+     "QueueUrl": "<endpoint>/<account>/${q3}"
+    }
+   },
+   {
+    "op": "GetQueueAttributes",
+    "ok": true,
+    "status": 200,
+    "response": {
+     "Attributes": {
+      "QueueArn": "arn:aws:sqs:ap-southeast-1:<account>:${q1}"
+     }
+    }
+   },
+   {
+    "op": "GetQueueAttributes",
+    "ok": true,
+    "status": 200,
+    "response": {
+     "Attributes": {
+      "QueueArn": "arn:aws:sqs:ap-southeast-1:<account>:${q3}"
+     }
+    }
+   },
+   {
+    "op": "SetQueueAttributes",
+    "ok": true,
+    "status": 200,
+    "response": {}
+   },
+   {
+    "op": "SendMessage",
+    "ok": true,
+    "status": 200,
+    "response": {
+     "MD5OfMessageBody": "711e0b077e54d229fcb0475eb74b05a2",
+     "MessageId": "<MessageId#1>"
+    }
+   },
+   {
+    "op": "StartMessageMoveTask",
+    "ok": false,
+    "status": 400,
+    "error": {
+     "Code": "InvalidParameterValue",
+     "Message": "Source queue arn and destination queue arn cannot be the same."
+    }
+   },
+   {
+    "op": "StartMessageMoveTask",
+    "ok": true,
+    "status": 200,
+    "response": {
+     "TaskHandle": "<TaskHandle#2>"
+    }
+   },
+   {
+    "wait": 6.0
+   },
+   {
+    "op": "ReceiveMessage",
+    "ok": true,
+    "status": 200,
+    "response": {
+     "Messages": [
+      {
+       "MessageId": "<MessageId#3>",
+       "ReceiptHandle": "<ReceiptHandle#4>",
+       "MD5OfBody": "711e0b077e54d229fcb0475eb74b05a2",
+       "Body": "to-custom-dest"
+      }
+     ]
+    }
+   },
+   {
+    "op": "ReceiveMessage",
+    "ok": true,
+    "status": 200,
+    "response": {}
+   },
+   {
+    "op": "ListMessageMoveTasks",
+    "ok": true,
+    "status": 200,
+    "response": {
+     "Results": [
+      {
+       "Status": "COMPLETED",
+       "SourceArn": "arn:aws:sqs:ap-southeast-1:<account>:${q1}",
+       "DestinationArn": "arn:aws:sqs:ap-southeast-1:<account>:${q3}",
+       "ApproximateNumberOfMessagesMoved": 1,
+       "ApproximateNumberOfMessagesToMove": 1,
+       "StartedTimestamp": "<time>"
+      }
+     ]
+    }
+   }
+  ]
+ },
+ {
+  "name": "move_task_fifo_dlq_type_mismatch_and_attribute_preservation",
+  "service": "sqs",
+  "steps": [
+   {
+    "op": "CreateQueue",
+    "ok": true,
+    "status": 200,
+    "response": {
+     "QueueUrl": "<endpoint>/<account>/${q1}"
+    }
+   },
+   {
+    "op": "CreateQueue",
+    "ok": true,
+    "status": 200,
+    "response": {
+     "QueueUrl": "<endpoint>/<account>/${q2}"
+    }
+   },
+   {
+    "op": "CreateQueue",
+    "ok": true,
+    "status": 200,
+    "response": {
+     "QueueUrl": "<endpoint>/<account>/${q3}"
+    }
+   },
+   {
+    "op": "GetQueueAttributes",
+    "ok": true,
+    "status": 200,
+    "response": {
+     "Attributes": {
+      "QueueArn": "arn:aws:sqs:ap-southeast-1:<account>:${q1}"
+     }
+    }
+   },
+   {
+    "op": "GetQueueAttributes",
+    "ok": true,
+    "status": 200,
+    "response": {
+     "Attributes": {
+      "QueueArn": "arn:aws:sqs:ap-southeast-1:<account>:${q2}"
+     }
+    }
+   },
+   {
+    "op": "GetQueueAttributes",
+    "ok": true,
+    "status": 200,
+    "response": {
+     "Attributes": {
+      "QueueArn": "arn:aws:sqs:ap-southeast-1:<account>:${q3}"
+     }
+    }
+   },
+   {
+    "op": "SetQueueAttributes",
+    "ok": true,
+    "status": 200,
+    "response": {}
+   },
+   {
+    "op": "StartMessageMoveTask",
+    "ok": false,
+    "status": 400,
+    "error": {
+     "Code": "InvalidParameterValue",
+     "Message": "The source queue and destination queue must be of the same queue type."
+    }
+   },
+   {
+    "op": "SendMessage",
+    "ok": true,
+    "status": 200,
+    "response": {
+     "MD5OfMessageBody": "fa08f714a87ab39119650bcf1c169b5d",
+     "MD5OfMessageAttributes": "ae1fc8e163344dc7e4ca47fc294ed018",
+     "MessageId": "<MessageId#1>",
+     "SequenceNumber": "<SequenceNumber#2>"
+    }
+   },
+   {
+    "op": "StartMessageMoveTask",
+    "ok": true,
+    "status": 200,
+    "response": {
+     "TaskHandle": "<TaskHandle#3>"
+    }
+   },
+   {
+    "wait": 6.0
+   },
+   {
+    "op": "ReceiveMessage",
+    "ok": true,
+    "status": 200,
+    "response": {
+     "Messages": [
+      {
+       "MessageId": "<MessageId#4>",
+       "ReceiptHandle": "<ReceiptHandle#5>",
+       "MD5OfBody": "fa08f714a87ab39119650bcf1c169b5d",
+       "Body": "fifo-payload",
+       "Attributes": {
+        "MessageGroupId": "grp-7"
+       },
+       "MD5OfMessageAttributes": "ae1fc8e163344dc7e4ca47fc294ed018",
+       "MessageAttributes": {
+        "bin": {
+         "BinaryValue": {
+          "$len": 8,
+          "$md5": "be5ebd132120330fdad2561a4383c07f",
+          "$text": "rawbytes"
+         },
+         "DataType": "Binary"
+        }
+       }
+      }
+     ]
+    }
+   },
+   {
+    "op": "DeleteMessage",
+    "ok": true,
+    "status": 200,
+    "response": {}
+   },
+   {
+    "op": "ListMessageMoveTasks",
+    "ok": true,
+    "status": 200,
+    "response": {
+     "Results": [
+      {
+       "Status": "COMPLETED",
+       "SourceArn": "arn:aws:sqs:ap-southeast-1:<account>:${q1}",
+       "DestinationArn": "arn:aws:sqs:ap-southeast-1:<account>:${q2}",
+       "ApproximateNumberOfMessagesMoved": 1,
+       "ApproximateNumberOfMessagesToMove": 1,
+       "StartedTimestamp": "<time>"
+      }
+     ]
+    }
+   }
+  ]
+ },
+ {
+  "name": "move_task_rate_bounds_cancel_completed_and_list_limits",
+  "service": "sqs",
+  "steps": [
+   {
+    "op": "CreateQueue",
+    "ok": true,
+    "status": 200,
+    "response": {
+     "QueueUrl": "<endpoint>/<account>/${q1}"
+    }
+   },
+   {
+    "op": "CreateQueue",
+    "ok": true,
+    "status": 200,
+    "response": {
+     "QueueUrl": "<endpoint>/<account>/${q2}"
+    }
+   },
+   {
+    "op": "GetQueueAttributes",
+    "ok": true,
+    "status": 200,
+    "response": {
+     "Attributes": {
+      "QueueArn": "arn:aws:sqs:ap-southeast-1:<account>:${q1}"
+     }
+    }
+   },
+   {
+    "op": "SetQueueAttributes",
+    "ok": true,
+    "status": 200,
+    "response": {}
+   },
+   {
+    "op": "StartMessageMoveTask",
+    "ok": false,
+    "status": 400,
+    "error": {
+     "Code": "InvalidParameterValue",
+     "Message": "Value for parameter MaxNumberOfMessagesPerSecond is invalid. Reason: You must enter a number that's between 1 and 500."
+    }
+   },
+   {
+    "op": "StartMessageMoveTask",
+    "ok": false,
+    "status": 400,
+    "error": {
+     "Code": "InvalidParameterValue",
+     "Message": "Value for parameter MaxNumberOfMessagesPerSecond is invalid. Reason: You must enter a number that's between 1 and 500."
+    }
+   },
+   {
+    "op": "StartMessageMoveTask",
+    "ok": true,
+    "status": 200,
+    "response": {
+     "TaskHandle": "<TaskHandle#1>"
+    }
+   },
+   {
+    "wait": 5.0
+   },
+   {
+    "op": "ListMessageMoveTasks",
+    "ok": true,
+    "status": 200,
+    "response": {
+     "Results": [
+      {
+       "Status": "COMPLETED",
+       "SourceArn": "arn:aws:sqs:ap-southeast-1:<account>:${q1}",
+       "MaxNumberOfMessagesPerSecond": 500,
+       "ApproximateNumberOfMessagesMoved": 0,
+       "ApproximateNumberOfMessagesToMove": 0,
+       "StartedTimestamp": "<time>"
+      }
+     ]
+    }
+   },
+   {
+    "op": "CancelMessageMoveTask",
+    "ok": false,
+    "status": 400,
+    "error": {
+     "Code": "InvalidParameterValue",
+     "Message": "Only active tasks can be cancelled."
+    }
+   },
+   {
+    "op": "CancelMessageMoveTask",
+    "ok": false,
+    "status": 400,
+    "error": {
+     "Code": "InvalidParameterValue",
+     "Message": "Value for parameter TaskHandle is invalid."
+    }
+   },
+   {
+    "op": "ListMessageMoveTasks",
+    "ok": false,
+    "status": 400,
+    "error": {
+     "Code": "InvalidParameterValue",
+     "Message": "Value for parameter MaxResults is invalid. Reason: You must enter a number that's between 1 and 10."
+    }
+   },
+   {
+    "op": "ListMessageMoveTasks",
+    "ok": false,
+    "status": 400,
+    "error": {
+     "Code": "InvalidParameterValue",
+     "Message": "Value for parameter MaxResults is invalid. Reason: You must enter a number that's between 1 and 10."
+    }
+   }
+  ]
+ },
+ {
+  "name": "move_task_deleted_destination_and_non_dlq_list_tasks",
+  "service": "sqs",
+  "steps": [
+   {
+    "op": "CreateQueue",
+    "ok": true,
+    "status": 200,
+    "response": {
+     "QueueUrl": "<endpoint>/<account>/${q1}"
+    }
+   },
+   {
+    "op": "CreateQueue",
+    "ok": true,
+    "status": 200,
+    "response": {
+     "QueueUrl": "<endpoint>/<account>/${q2}"
+    }
+   },
+   {
+    "op": "CreateQueue",
+    "ok": true,
+    "status": 200,
+    "response": {
+     "QueueUrl": "<endpoint>/<account>/${q3}"
+    }
+   },
+   {
+    "op": "GetQueueAttributes",
+    "ok": true,
+    "status": 200,
+    "response": {
+     "Attributes": {
+      "QueueArn": "arn:aws:sqs:ap-southeast-1:<account>:${q1}"
+     }
+    }
+   },
+   {
+    "op": "GetQueueAttributes",
+    "ok": true,
+    "status": 200,
+    "response": {
+     "Attributes": {
+      "QueueArn": "arn:aws:sqs:ap-southeast-1:<account>:${q2}"
+     }
+    }
+   },
+   {
+    "op": "GetQueueAttributes",
+    "ok": true,
+    "status": 200,
+    "response": {
+     "Attributes": {
+      "QueueArn": "arn:aws:sqs:ap-southeast-1:<account>:${q3}"
+     }
+    }
+   },
+   {
+    "op": "SetQueueAttributes",
+    "ok": true,
+    "status": 200,
+    "response": {}
+   },
+   {
+    "op": "DeleteQueue",
+    "ok": true,
+    "status": 200,
+    "response": {}
+   },
+   {
+    "wait": 4.0
+   },
+   {
+    "op": "StartMessageMoveTask",
+    "ok": false,
+    "status": 404,
+    "error": {
+     "Code": "ResourceNotFoundException",
+     "Message": "The resource that you specified for the DestinationArn parameter doesn't exist."
+    }
+   },
+   {
+    "op": "ListMessageMoveTasks",
+    "ok": false,
+    "status": 404,
+    "error": {
+     "Code": "ResourceNotFoundException",
+     "Message": "The resource that you specified for the SourceArn parameter doesn't exist."
+    }
+   },
+   {
+    "op": "ListMessageMoveTasks",
+    "ok": true,
+    "status": 200,
+    "response": {}
+   }
+  ]
+ },
+ {
+  "name": "sse_kms_to_sqs_managed_transitions_via_set_attributes",
+  "service": "sqs",
+  "steps": [
+   {
+    "op": "CreateQueue",
+    "ok": true,
+    "status": 200,
+    "response": {
+     "QueueUrl": "<endpoint>/<account>/${q1}"
+    }
+   },
+   {
+    "op": "GetQueueAttributes",
+    "ok": true,
+    "status": 200,
+    "response": {
+     "Attributes": {
+      "KmsMasterKeyId": "alias/aws/sqs",
+      "KmsDataKeyReusePeriodSeconds": "300",
+      "SqsManagedSseEnabled": "false"
+     }
+    }
+   },
+   {
+    "op": "SetQueueAttributes",
+    "ok": true,
+    "status": 200,
+    "response": {}
+   },
+   {
+    "op": "GetQueueAttributes",
+    "ok": true,
+    "status": 200,
+    "response": {
+     "Attributes": {
+      "SqsManagedSseEnabled": "true"
+     }
+    }
+   },
+   {
+    "op": "SetQueueAttributes",
+    "ok": true,
+    "status": 200,
+    "response": {}
+   },
+   {
+    "op": "GetQueueAttributes",
+    "ok": true,
+    "status": 200,
+    "response": {
+     "Attributes": {
+      "SqsManagedSseEnabled": "true"
+     }
+    }
+   },
+   {
+    "op": "SetQueueAttributes",
+    "ok": true,
+    "status": 200,
+    "response": {}
+   },
+   {
+    "op": "GetQueueAttributes",
+    "ok": true,
+    "status": 200,
+    "response": {
+     "Attributes": {
+      "KmsMasterKeyId": "alias/aws/sqs",
+      "KmsDataKeyReusePeriodSeconds": "300",
+      "SqsManagedSseEnabled": "false"
+     }
+    }
+   },
+   {
+    "op": "SetQueueAttributes",
+    "ok": true,
+    "status": 200,
+    "response": {}
+   },
+   {
+    "op": "GetQueueAttributes",
+    "ok": true,
+    "status": 200,
+    "response": {
+     "Attributes": {
+      "SqsManagedSseEnabled": "false"
+     }
+    }
+   }
+  ]
+ },
+ {
+  "name": "sse_create_queue_idempotency_and_fifo_kms_conflict",
+  "service": "sqs",
+  "steps": [
+   {
+    "op": "CreateQueue",
+    "ok": true,
+    "status": 200,
+    "response": {
+     "QueueUrl": "<endpoint>/<account>/${q1}"
+    }
+   },
+   {
+    "op": "GetQueueAttributes",
+    "ok": true,
+    "status": 200,
+    "response": {
+     "Attributes": {
+      "SqsManagedSseEnabled": "true"
+     }
+    }
+   },
+   {
+    "op": "CreateQueue",
+    "ok": true,
+    "status": 200,
+    "response": {
+     "QueueUrl": "<endpoint>/<account>/${q1}"
+    }
+   },
+   {
+    "op": "CreateQueue",
+    "ok": false,
+    "status": 400,
+    "error": {
+     "Code": "QueueAlreadyExists",
+     "Message": "A queue already exists with the same name and a different value for attribute SqsManagedSseEnabled"
+    }
+   },
+   {
+    "op": "CreateQueue",
+    "ok": false,
+    "status": 400,
+    "error": {
+     "Code": "QueueAlreadyExists",
+     "Message": "A queue already exists with the same name and a different value for attribute KmsMasterKeyId"
+    }
+   },
+   {
+    "op": "CreateQueue",
+    "ok": false,
+    "status": 400,
+    "error": {
+     "Code": "InvalidAttributeName",
+     "Message": "You can use one type of server-side encryption (SSE) at one time. You can either enable KMS SSE or SQS SSE."
+    }
+   },
+   {
+    "op": "CreateQueue",
+    "ok": true,
+    "status": 200,
+    "response": {
+     "QueueUrl": "<endpoint>/<account>/${q2}"
+    }
+   },
+   {
+    "op": "SetQueueAttributes",
+    "ok": false,
+    "status": 400,
+    "error": {
+     "Code": "InvalidAttributeName",
+     "Message": "You can use one type of server-side encryption (SSE) at one time. You can either enable KMS SSE or SQS SSE."
+    }
+   },
+   {
+    "op": "SendMessage",
+    "ok": true,
+    "status": 200,
+    "response": {
+     "MD5OfMessageBody": "85898fea9dc82bab00dfb1b4b8ce7a12",
+     "MessageId": "<MessageId#1>",
+     "SequenceNumber": "<SequenceNumber#2>"
+    }
+   },
+   {
+    "op": "ReceiveMessage",
+    "ok": true,
+    "status": 200,
+    "response": {
+     "Messages": [
+      {
+       "MessageId": "<MessageId#1>",
+       "ReceiptHandle": "<ReceiptHandle#3>",
+       "MD5OfBody": "85898fea9dc82bab00dfb1b4b8ce7a12",
+       "Body": "kms-fifo"
+      }
+     ]
+    }
+   },
+   {
+    "op": "DeleteMessage",
+    "ok": true,
+    "status": 200,
+    "response": {}
+   }
+  ]
+ },
+ {
+  "name": "sse_kms_reuse_period_bounds_and_without_kms_key",
+  "service": "sqs",
+  "steps": [
+   {
+    "op": "CreateQueue",
+    "ok": true,
+    "status": 200,
+    "response": {
+     "QueueUrl": "<endpoint>/<account>/${q1}"
+    }
+   },
+   {
+    "op": "SetQueueAttributes",
+    "ok": true,
+    "status": 200,
+    "response": {}
+   },
+   {
+    "op": "GetQueueAttributes",
+    "ok": true,
+    "status": 200,
+    "response": {
+     "Attributes": {
+      "SqsManagedSseEnabled": "true"
+     }
+    }
+   },
+   {
+    "op": "SetQueueAttributes",
+    "ok": false,
+    "status": 400,
+    "error": {
+     "Code": "InvalidAttributeValue",
+     "Message": "Invalid value for the parameter KmsDataKeyReusePeriodSeconds."
+    }
+   },
+   {
+    "op": "SetQueueAttributes",
+    "ok": false,
+    "status": 400,
+    "error": {
+     "Code": "InvalidAttributeValue",
+     "Message": "Invalid value for the parameter KmsDataKeyReusePeriodSeconds."
+    }
+   },
+   {
+    "op": "SetQueueAttributes",
+    "ok": true,
+    "status": 200,
+    "response": {}
+   },
+   {
+    "op": "SetQueueAttributes",
+    "ok": true,
+    "status": 200,
+    "response": {}
+   },
+   {
+    "op": "GetQueueAttributes",
+    "ok": true,
+    "status": 200,
+    "response": {
+     "Attributes": {
+      "KmsMasterKeyId": "alias/aws/sqs",
+      "KmsDataKeyReusePeriodSeconds": "86400",
+      "SqsManagedSseEnabled": "false"
+     }
+    }
+   },
+   {
+    "op": "CreateQueue",
+    "ok": false,
+    "status": 400,
+    "error": {
+     "Code": "InvalidAttributeValue",
+     "Message": "Invalid value for the parameter SqsManagedSseEnabled."
+    }
+   }
+  ]
+ },
+ {
+  "name": "fifo_receive_attempt_id_resets_visibility_and_after_delete",
+  "service": "sqs",
+  "steps": [
+   {
+    "op": "CreateQueue",
+    "ok": true,
+    "status": 200,
+    "response": {
+     "QueueUrl": "<endpoint>/<account>/${q1}"
+    }
+   },
+   {
+    "op": "SendMessage",
+    "ok": true,
+    "status": 200,
+    "response": {
+     "MD5OfMessageBody": "ae7be26cdaa742ca148068d5ac90eaca",
+     "MessageId": "<MessageId#1>",
+     "SequenceNumber": "<SequenceNumber#2>"
+    }
+   },
+   {
+    "op": "ReceiveMessage",
+    "ok": true,
+    "status": 200,
+    "response": {
+     "Messages": [
+      {
+       "MessageId": "<MessageId#1>",
+       "ReceiptHandle": "<ReceiptHandle#3>",
+       "MD5OfBody": "ae7be26cdaa742ca148068d5ac90eaca",
+       "Body": "m1"
+      }
+     ]
+    }
+   },
+   {
+    "wait": 2.0
+   },
+   {
+    "op": "ReceiveMessage",
+    "ok": false,
+    "status": 400,
+    "error": {
+     "Code": "InvalidParameterValue",
+     "Message": "Value att-1 for parameter ReceiveRequestAttemptId is invalid. Reason: The receiveRequestAttemptId is not valid anymore since the receive call is not retryable."
+    }
+   },
+   {
+    "wait": 3.0
+   },
+   {
+    "op": "ReceiveMessage",
+    "ok": true,
+    "status": 200,
+    "response": {
+     "Messages": [
+      {
+       "MessageId": "<MessageId#1>",
+       "ReceiptHandle": "<ReceiptHandle#4>",
+       "MD5OfBody": "ae7be26cdaa742ca148068d5ac90eaca",
+       "Body": "m1"
+      }
+     ]
+    }
+   },
+   {
+    "op": "DeleteMessage",
+    "ok": false,
+    "status": 400,
+    "error": {
+     "Code": "InvalidParameterValue",
+     "Message": "Value AQEBSJKj2b2M9PKmjJmxXehcTDFOP/xR+vizfXrfxf16xdT8kI4/2QTr79mW8fFLazFWQlQUVBagKYLdI8r2xeodSnjKWCP3eCcx7OErmCEp1B24z8yRaJt8qTyu2t10Mk/MUHsS5Urf3Lu0VkYtD2551nF9hJjwzb4FfwA6kbjdXnLesgANEWdepZbDWuJ3QbtZ2T1q7a7WBqvtheRsO6/3a9twgQU1hPjSZS3t/dTc/NrTpgqGUImmKq0q9Vm6t8guEmG5LawpZcFvlJ6R5Qi8XjAJmYuqSTeXL9QK/2GDQNdQjFGFZavlEQpyMe1ADDqw for parameter ReceiptHandle is invalid. Reason: The receipt handle has expired."
+    }
+   },
+   {
+    "op": "ReceiveMessage",
+    "ok": false,
+    "status": 400,
+    "error": {
+     "Code": "InvalidParameterValue",
+     "Message": "Value att-1 for parameter ReceiveRequestAttemptId is invalid. Reason: The receiveRequestAttemptId is not valid anymore since the receive call is not retryable."
+    }
+   },
+   {
+    "op": "SendMessage",
+    "ok": true,
+    "status": 200,
+    "response": {
+     "MD5OfMessageBody": "aaf2f89992379705dac844c0a2a1d45f",
+     "MessageId": "<MessageId#5>",
+     "SequenceNumber": "<SequenceNumber#6>"
+    }
+   },
+   {
+    "op": "ReceiveMessage",
+    "ok": false,
+    "status": 400,
+    "error": {
+     "Code": "InvalidParameterValue",
+     "Message": "Value att-1 for parameter ReceiveRequestAttemptId is invalid. Reason: The receiveRequestAttemptId is not valid anymore since the receive call is not retryable."
+    }
+   }
+  ]
+ },
+ {
+  "name": "fifo_receive_attempt_id_empty_receive_change_vis_and_expiry",
+  "service": "sqs",
+  "steps": [
+   {
+    "op": "CreateQueue",
+    "ok": true,
+    "status": 200,
+    "response": {
+     "QueueUrl": "<endpoint>/<account>/${q1}"
+    }
+   },
+   {
+    "op": "ReceiveMessage",
+    "ok": true,
+    "status": 200,
+    "response": {}
+   },
+   {
+    "op": "SendMessage",
+    "ok": true,
+    "status": 200,
+    "response": {
+     "MD5OfMessageBody": "ae7be26cdaa742ca148068d5ac90eaca",
+     "MessageId": "<MessageId#1>",
+     "SequenceNumber": "<SequenceNumber#2>"
+    }
+   },
+   {
+    "op": "ReceiveMessage",
+    "ok": false,
+    "status": 400,
+    "error": {
+     "Code": "InvalidParameterValue",
+     "Message": "Value att-empty for parameter ReceiveRequestAttemptId is invalid. Reason: The receiveRequestAttemptId is not valid anymore since the receive call is not retryable."
+    }
+   },
+   {
+    "wait": 3.0
+   },
+   {
+    "op": "ReceiveMessage",
+    "ok": true,
+    "status": 200,
+    "response": {
+     "Messages": [
+      {
+       "MessageId": "<MessageId#1>",
+       "ReceiptHandle": "<ReceiptHandle#3>",
+       "MD5OfBody": "ae7be26cdaa742ca148068d5ac90eaca",
+       "Body": "m1"
+      }
+     ]
+    }
+   },
+   {
+    "op": "ChangeMessageVisibility",
+    "ok": true,
+    "status": 200,
+    "response": {}
+   },
+   {
+    "op": "ReceiveMessage",
+    "ok": false,
+    "status": 400,
+    "error": {
+     "Code": "InvalidParameterValue",
+     "Message": "Value att-live for parameter ReceiveRequestAttemptId is invalid. Reason: The receiveRequestAttemptId is not valid anymore since the receive call is not retryable."
+    }
+   },
+   {
+    "wait": 3.0
+   },
+   {
+    "op": "ReceiveMessage",
+    "ok": false,
+    "status": 400,
+    "error": {
+     "Code": "InvalidParameterValue",
+     "Message": "Value att-live for parameter ReceiveRequestAttemptId is invalid. Reason: The receiveRequestAttemptId is not valid anymore since the receive call is not retryable."
+    }
+   }
+  ]
+ },
+ {
+  "name": "receive_request_attempt_id_standard_queue_and_bounds",
+  "service": "sqs",
+  "steps": [
+   {
+    "op": "CreateQueue",
+    "ok": true,
+    "status": 200,
+    "response": {
+     "QueueUrl": "<endpoint>/<account>/${q1}"
+    }
+   },
+   {
+    "op": "CreateQueue",
+    "ok": true,
+    "status": 200,
+    "response": {
+     "QueueUrl": "<endpoint>/<account>/${q2}"
+    }
+   },
+   {
+    "op": "SendMessage",
+    "ok": true,
+    "status": 200,
+    "response": {
+     "MD5OfMessageBody": "58793e68ac7ccbe2024eec56d7f31374",
+     "MessageId": "<MessageId#1>"
+    }
+   },
+   {
+    "op": "ReceiveMessage",
+    "ok": true,
+    "status": 200,
+    "response": {
+     "Messages": [
+      {
+       "MessageId": "<MessageId#1>",
+       "ReceiptHandle": "<ReceiptHandle#2>",
+       "MD5OfBody": "58793e68ac7ccbe2024eec56d7f31374",
+       "Body": "std-msg"
+      }
+     ]
+    }
+   },
+   {
+    "op": "ReceiveMessage",
+    "ok": true,
+    "status": 200,
+    "response": {}
+   },
+   {
+    "op": "SendMessage",
+    "ok": true,
+    "status": 200,
+    "response": {
+     "MD5OfMessageBody": "ba222f21f70e9bfe9a297694724a6d24",
+     "MessageId": "<MessageId#3>",
+     "SequenceNumber": "<SequenceNumber#4>"
+    }
+   },
+   {
+    "op": "ReceiveMessage",
+    "ok": false,
+    "status": 400,
+    "error": {
+     "Code": "InvalidParameterValue",
+     "Message": "Value bad attempt id for parameter ReceiveRequestAttemptId is invalid. Reason: ReceiveRequestAttemptId can only include alphanumeric and punctuation characters. 1 to 128 in length."
+    }
+   },
+   {
+    "op": "ReceiveMessage",
+    "ok": false,
+    "status": 400,
+    "error": {
+     "Code": "InvalidParameterValue",
+     "Message": "Value 0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdefx for parameter ReceiveRequestAttemptId is invalid. Reason: ReceiveRequestAttemptId can only include alphanumeric and punctuation characters. 1 to 128 in length."
+    }
+   },
+   {
+    "op": "ReceiveMessage",
+    "ok": true,
+    "status": 200,
+    "response": {
+     "Messages": [
+      {
+       "MessageId": "<MessageId#3>",
+       "ReceiptHandle": "<ReceiptHandle#5>",
+       "MD5OfBody": "ba222f21f70e9bfe9a297694724a6d24",
+       "Body": "fifo-msg"
+      }
+     ]
+    }
+   },
+   {
+    "op": "ReceiveMessage",
+    "ok": false,
+    "status": 400,
+    "error": {
+     "Code": "InvalidParameterValue",
+     "Message": "Value 0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef for parameter ReceiveRequestAttemptId is invalid. Reason: The receiveRequestAttemptId is not valid anymore since the receive call is not retryable."
+    }
+   },
+   {
+    "op": "DeleteMessageBatch",
+    "ok": true,
+    "status": 200,
+    "response": {
+     "Successful": [
+      {
+       "Id": "d1"
+      }
+     ]
+    }
+   }
+  ]
+ }
+]

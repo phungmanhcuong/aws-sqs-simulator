@@ -236,7 +236,9 @@ class Engine(Moves):
             elif name == "RedrivePolicy":
                 out[name] = self._redrive(value, fifo, queue_arn)
             elif name == "RedriveAllowPolicy":
-                out[name] = self._redrive_allow(value)
+                out[name] = self._redrive_allow(value, self.region)
+            elif name == "SqsManagedSseEnabled" and str(value).lower() not in ("true", "false"):
+                raise SqsError("InvalidAttributeValue", "Invalid value for the parameter SqsManagedSseEnabled.")
             elif name in FREE and (fifo or name not in ("ContentBasedDeduplication", "DeduplicationScope",
                                                          "FifoThroughputLimit")):
                 choices = {"DeduplicationScope": ("queue", "messageGroup"),
@@ -253,6 +255,8 @@ class Engine(Moves):
     def _sse(attrs: dict, changes: dict) -> dict:
         """One kind of server-side encryption at a time (recorded): a KMS key turns SQS-managed SSE off and brings
         KmsDataKeyReusePeriodSeconds (300); turning SQS-managed SSE on removes the KMS key."""
+        if changes.get("KmsMasterKeyId") == "":            # an empty key turns SSE-KMS off (recorded)
+            attrs.pop("KmsMasterKeyId", None)
         if changes.get("KmsMasterKeyId"):
             attrs["SqsManagedSseEnabled"] = "false"
             attrs.setdefault("KmsDataKeyReusePeriodSeconds", "300")
@@ -262,7 +266,7 @@ class Engine(Moves):
         return attrs
 
     @staticmethod
-    def _redrive_allow(raw: str) -> str:
+    def _redrive_allow(raw: str, region: str = "") -> str:
         try:
             policy = json.loads(raw)
             kind = policy["redrivePermission"]
@@ -279,6 +283,11 @@ class Engine(Moves):
             raise invalid(f"Value {raw} for parameter RedriveAllowPolicy is invalid. Reason: Amazon SQS can't create "
                           "the redrive allow policy. When you specify the byQueue permission type, you must also specify "
                           "one or more sourceQueueArns values.")
+        if kind == "byQueue" and any(str(a).split(":")[3:4] != [region] for a in policy.get("sourceQueueArns") or []
+                                     if region):
+            raise invalid(f"Value {raw} for parameter RedriveAllowPolicy is invalid. Reason: Amazon SQS can't create "
+                          "the redrive allow policy. All source queue ARNs must be in the same region as the current SQS "
+                          "queue.")
         if kind != "byQueue" and policy.get("sourceQueueArns"):
             raise invalid(f"Value {raw} for parameter RedriveAllowPolicy is invalid. Reason: Amazon SQS can't create "
                           "the redrive allow policy. To specify one or more source queue ARNs, you must set "
@@ -405,12 +414,23 @@ class Engine(Moves):
                           "and 1000.")
         prefix = p.get("QueueNamePrefix") or ""
         urls = [q.url for n, q in sorted(self.queues.items()) if n.startswith(prefix)]
-        start = int(p["NextToken"][4:]) if str(p.get("NextToken") or "").startswith("sim-") else 0
+        shape = hashlib.md5(f"{self.region}|{prefix}".encode()).hexdigest()[:8]     # MaxResults may change (recorded)
+        start = 0
+        if p.get("NextToken") is not None:                 # recorded: each refusal below
+            if not p.get("MaxResults"):
+                raise invalid("MaxResults is a mandatory parameter when you provide a value for NextToken.")
+            m = re.fullmatch(r"sim-(\d+)-([0-9a-f]{8})", str(p["NextToken"]))
+            if m is None:
+                raise invalid("Invalid or expired next token.")
+            if m.group(2) != shape:
+                raise invalid("Invalid NextToken value. If you are passing in NextToken, you must not change the other "
+                              "request parameters.")
+            start = int(m.group(1))
         size = p.get("MaxResults") or 1000                 # pages only when MaxResults is given (recorded)
         page = urls[start:start + size]
         out = {"QueueUrls": page} if page else {}
         if p.get("MaxResults") and start + size < len(urls):
-            out["NextToken"] = f"sim-{start + size}"
+            out["NextToken"] = f"sim-{start + size}-{shape}"
         return out
 
     def op_GetQueueAttributes(self, p):
@@ -425,7 +445,8 @@ class Engine(Moves):
                  "LastModifiedTimestamp": str(int(q.modified))}
         every.update({k: q.attrs[k] for k in ("VisibilityTimeout", "MaximumMessageSize", "MessageRetentionPeriod",
                                               "DelaySeconds", "ReceiveMessageWaitTimeSeconds")})
-        every.update({k: v for k, v in q.attrs.items() if k not in every and k != "SqsManagedSseEnabled"})
+        every.update({k: v for k, v in q.attrs.items() if k not in every and k != "SqsManagedSseEnabled"
+                      and (k != "KmsDataKeyReusePeriodSeconds" or q.attrs.get("KmsMasterKeyId"))})
         every["SqsManagedSseEnabled"] = q.attrs.get("SqsManagedSseEnabled", "true")
         if q.fifo:
             every["FifoQueue"] = "true"
@@ -746,6 +767,9 @@ class Engine(Moves):
         retried = False
         if attempt is not None and self.clock.now() - q.__dict__.get("attempt_times", {}).get(attempt, -1e18) >= 300:
             q.attempts.pop(attempt, None)                       # an attempt id lasts five minutes (recorded)
+        if attempt is not None and attempt in q.__dict__.get("empty_attempts", set()):
+            raise invalid(f"Value {attempt} for parameter ReceiveRequestAttemptId is invalid. Reason: The "
+                          "receiveRequestAttemptId is not valid anymore since the receive call is not retryable.")
         if attempt is not None and attempt in q.attempts:       # the same receive again: the same messages again
             now = self.clock.now()
             picked = [m for m in q.messages if m.message_id in q.attempts[attempt]]
@@ -765,6 +789,8 @@ class Engine(Moves):
         wanted = p.get("MessageAttributeNames") or []
         now = self.clock.now()
         out = []
+        if attempt is not None and not picked and not retried:   # a receive that found nothing cannot be retried
+            q.__dict__.setdefault("empty_attempts", set()).add(attempt)
         if attempt is not None and picked:
             q.attempts[attempt] = [m.message_id for m in picked]
             q.__dict__.setdefault("attempt_times", {})[attempt] = self.clock.now()

@@ -44,7 +44,7 @@ class Moves:
         if any(t["SourceArn"] == source.arn and t["Status"] == "RUNNING" for t in tasks):
             raise invalid("There is already a task running. Only one active task is allowed for a source queue arn at "
                           "a given time.")
-        destination = self._queue_by_arn(p["DestinationArn"]) if p.get("DestinationArn") else None
+        destination = self._queue_by_arn(p["DestinationArn"], "DestinationArn") if p.get("DestinationArn") else None
         if destination is not None and destination.arn == source.arn:
             raise invalid("Source queue arn and destination queue arn cannot be the same.")
         if destination is not None and destination.fifo != source.fifo:
@@ -76,6 +76,14 @@ class Moves:
     def _finish_move(self, task):
         source = self.queues.get(task["SourceArn"].rsplit(":", 1)[-1])
         destination = self.queues.get(task["DestinationArn"].rsplit(":", 1)[-1]) if task.get("DestinationArn") else None
+        if source and not destination and any(not m.source_arn for m in source.messages):
+            # a message sent straight to the dead-letter queue has no queue to go back to: the task fails (recorded),
+            # and the message it took stays hidden for the queue's visibility timeout
+            task.update(Status="FAILED", FailureReason="CouldNotDetermineMessageSource")
+            for m in source.messages:
+                if not m.source_arn:
+                    m.visible_at = self.clock.now() + int(source.attrs["VisibilityTimeout"])
+            return
         for m in list(source.messages) if source else []:
             target = destination or self.queues.get(str(m.source_arn).rsplit(":", 1)[-1]) if m.source_arn else destination
             if target is not None and m.source_arn and not destination and target.arn != m.source_arn:

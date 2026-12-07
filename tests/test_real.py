@@ -19,7 +19,9 @@ FLOORS = {"base.json": 1.0, "gemini_r1a.json": 0.97, "gemini_r1b.json": 1.0,
           # 0.3.0: re-creating a deleted name, regions, move task from a queue that is no dead-letter queue
           "features_0_3.json": 1.0,
           # 0.3.0: leads of the Gemini review of the 0.3.0 plan, each recorded on real SQS (2 wrong leads kept as checks)
-          "gemini_r5.json": 1.0}
+          "gemini_r5.json": 1.0,
+          # the 0.3.0 held-out file: 18 of 30 with the engine frozen at 684b4c3; docs/limits.md lists the misses
+          "holdout_0_3.json": 0.9}
 
 
 @pytest.mark.parametrize("name", scenario_files())

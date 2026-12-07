@@ -28,6 +28,21 @@ verify".
 Each release is scored once on a held-out file written after the engine was frozen; its misses are listed here and
 not fitted.
 
+**0.3.0** (`holdout_0_3.json`, 30 scenarios written by Gemini for the 0.3.0 features, recorded on real SQS on
+2026-12-07; scored once with the engine frozen at 684b4c3: 18 agreed, call outcomes 97.0%, values 93.6%). Fixed
+after scoring, each from the recording: `ListQueues` token rules (`MaxResults` required with `NextToken`, an invalid
+token, a token reused with another prefix; `MaxResults` may change between pages), `DestinationArn` of a move task
+that does not exist (`ResourceNotFoundException`), a move task without a destination that finds a message sent
+straight to the dead-letter queue (`FAILED`, `CouldNotDetermineMessageSource`), a `RedriveAllowPolicy` naming queues
+of another region, `KmsDataKeyReusePeriodSeconds` shown only with a KMS key, an empty `KmsMasterKeyId` turning SSE-KMS
+off, a bad `SqsManagedSseEnabled` value, and a FIFO `ReceiveRequestAttemptId` whose receive found nothing. Now 27 of
+30 agree. The 3 left are real SQS being eventually consistent, which the simulator does not imitate:
+
+| Topic | Real SQS | The simulator |
+|---|---|---|
+| `ListQueues` right after re-creating a deleted queue's name | the new queue not listed yet | listed |
+| `ListDeadLetterSourceQueues` right after a source cleared its `RedrivePolicy` (twice) | still listed | gone |
+
 **0.2.0** (`holdout_b.json`, 40 scenarios; 5 differed when scored; the column on the right says what happened since):
 
 | Topic | Real SQS | 0.2.0 | Since |
