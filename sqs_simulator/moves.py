@@ -52,7 +52,6 @@ class Moves:
         handle = base64.b64encode(json.dumps({"taskId": str(uuid.uuid4()), "sourceArn": source.arn},
                                              separators=(",", ":")).encode()).decode()
         moving = list(source.messages)
-        destination = destination
         task = {"TaskHandle": handle, "Status": "RUNNING", "SourceArn": source.arn,
                 **({"DestinationArn": destination.arn} if destination else {}),
                 **({"MaxNumberOfMessagesPerSecond": rate} if rate is not None else {}),

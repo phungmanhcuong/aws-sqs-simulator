@@ -179,7 +179,7 @@ def md5_attributes(attrs: dict) -> str:
         else:
             raw = (a.get("StringValue") or "").encode()
             buf += b"\x01" + struct.pack(">I", len(raw)) + raw
-    return hashlib.md5(buf).hexdigest()
+    return hashlib.md5(buf, usedforsecurity=False).hexdigest()
 
 
 class Engine(Moves):
@@ -417,7 +417,7 @@ class Engine(Moves):
                           "and 1000.")
         prefix = p.get("QueueNamePrefix") or ""
         urls = [q.url for n, q in sorted(self.queues.items()) if n.startswith(prefix)]
-        shape = hashlib.md5(f"{self.region}|{prefix}".encode()).hexdigest()[:8]     # MaxResults may change (recorded)
+        shape = hashlib.md5(f"{self.region}|{prefix}".encode(), usedforsecurity=False).hexdigest()[:8]     # MaxResults may change (recorded)
         start = 0
         if p.get("NextToken") is not None:                 # recorded: each refusal below
             if not p.get("MaxResults"):
@@ -572,7 +572,7 @@ class Engine(Moves):
                 raise invalid(f"Value {value} for parameter {label} is invalid. Reason: {label} can only include "
                               "alphanumeric and punctuation characters. 1 to 128 in length.")
         now = self.clock.now()
-        out = {"MD5OfMessageBody": hashlib.md5(body.encode()).hexdigest()}
+        out = {"MD5OfMessageBody": hashlib.md5(body.encode(), usedforsecurity=False).hexdigest()}
         if attrs:
             out["MD5OfMessageAttributes"] = md5_attributes(attrs)
         if system:
@@ -817,7 +817,7 @@ class Engine(Moves):
                                           now, m.group, None, None, dict(m.system), receive_count=m.receive_count,
                                           first_received=m.first_received, source_arn=m.source_arn, duplicate=True))
             self.handles[m.handle] = q.name
-            row = {"MessageId": m.message_id, "ReceiptHandle": m.handle, "MD5OfBody": hashlib.md5(m.body.encode()).hexdigest(),
+            row = {"MessageId": m.message_id, "ReceiptHandle": m.handle, "MD5OfBody": hashlib.md5(m.body.encode(), usedforsecurity=False).hexdigest(),
                    "Body": m.body}
             every = {"SenderId": ACCOUNT, "ApproximateFirstReceiveTimestamp": str(int(m.first_received * 1000)),
                      "ApproximateReceiveCount": str(m.receive_count), "SentTimestamp": str(int(m.sent * 1000))}
