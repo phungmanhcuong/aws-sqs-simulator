@@ -28,6 +28,9 @@ include = ["sqs_simulator*"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
+# tests/conftest.py loads the fixtures instead of the pytest11 entry point: the entry point imports the package
+# before pytest-cov starts, so every import and def line would be reported as not run.
+addopts = "-p no:sqs_simulator"
 
 [tool.ruff]
 line-length = 120
