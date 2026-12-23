@@ -631,6 +631,8 @@ class Engine(Moves):
                 raise invalid("Message (user) attribute name must not end with character '.'.")
             if ".." in name:
                 raise invalid("Message (user) attribute name must not have successive '.' characters.")
+        if a.get("StringListValues") or a.get("BinaryListValues"):
+            raise NotSimulated(f"{what} '{name}' with a list of values is not simulated (SQS reserves it for later use)")
         kind = a.get("DataType", "")
         if kind == "":
             raise invalid(f"{what} '{name}' must contain a non-empty attribute type.")

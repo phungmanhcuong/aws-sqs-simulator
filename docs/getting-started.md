@@ -5,10 +5,10 @@ Every Python block on this page runs in the test suite (`tests/test_docs.py`), s
 ## 1. Install
 
 ```bash
-pip install "aws-sqs-simulator @ git+https://github.com/phungmanhcuong/aws-sqs-simulator@v0.3.0"
+pip install "aws-sqs-simulator @ git+https://github.com/phungmanhcuong/aws-sqs-simulator@v0.3.1"
 ```
 
-Pin a tag (`@v0.3.0`) so CI runs the same version every time. The package is not on PyPI yet. Python 3.10+, and
+Pin a tag (`@v0.3.1`) so CI runs the same version every time. The package is not on PyPI yet. Python 3.10+, and
 the only dependency is `boto3`.
 
 ## 2. Turn it on around your code

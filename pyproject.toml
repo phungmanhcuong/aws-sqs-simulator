@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "aws-sqs-simulator"
-version = "0.3.0"
+version = "0.3.1"
 description = "Amazon SQS in memory for boto3, with the responses and errors of real SQS: every behaviour is checked against recordings of the real service"
 readme = "README.md"
 license = "Apache-2.0"
@@ -14,7 +14,7 @@ dependencies = ["boto3>=1.36"]
 keywords = ["sqs", "aws", "boto3", "simulator", "emulator", "testing", "mock"]
 
 [project.optional-dependencies]
-test = ["pytest>=7"]
+test = ["pytest>=7", "mockkit @ git+https://github.com/phungmanhcuong/mockkit@v0.8.0"]
 compare = ["moto[sqs]>=5"]
 
 [project.entry-points.pytest11]
@@ -31,6 +31,7 @@ testpaths = ["tests"]
 # tests/conftest.py loads the fixtures instead of the pytest11 entry point: the entry point imports the package
 # before pytest-cov starts, so every import and def line would be reported as not run.
 addopts = "-p no:sqs_simulator"
+mockkit_aws = false
 
 [tool.ruff]
 line-length = 120
