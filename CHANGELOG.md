@@ -3,6 +3,18 @@
 All notable changes to this project are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the project uses [Semantic Versioning](https://semver.org/).
 
+## [0.3.1] - 2026-12-23
+
+### Changed
+- Message attributes with `StringListValues` or `BinaryListValues` raise `NotSimulated`; they were ignored.
+- The tests are stories: [docs/stories.md](docs/stories.md) lists what the simulator is checked to do.
+- [docs/limits.md](docs/limits.md) is rewritten from a new check of its entries. Corrected: calls from several threads are
+  answered one at a time (it said there is no locking), and real SQS refused one recorded move task because the dead-letter
+  link was seconds old, not because it was gone.
+
+### Checked
+- 123,186 requests, made by altering the recorded ones at random, end without a Python error; no option is ignored silently.
+
 ## [0.3.0] - 2026-12-07
 
 ### Added

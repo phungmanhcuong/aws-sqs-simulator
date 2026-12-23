@@ -36,7 +36,7 @@ copied from what real Amazon SQS returned for the same calls, and those recordin
 ## Installation
 
 ```bash
-pip install "aws-sqs-simulator @ git+https://github.com/phungmanhcuong/aws-sqs-simulator@v0.3.0"
+pip install "aws-sqs-simulator @ git+https://github.com/phungmanhcuong/aws-sqs-simulator@v0.3.1"
 ```
 
 Python 3.10+. The only dependency is `boto3`.
@@ -141,6 +141,7 @@ Held-out scenarios (40 scenarios, 329 calls; the engine was frozen before they w
 | [Comparison](docs/comparison.md) | Agreement with real SQS, next to moto and LocalStack |
 | [Real SQS findings](docs/real-sqs-findings.md) | Behaviours of real SQS that surprised the first version of the engine |
 | [Limits](docs/limits.md) | What is not simulated |
+| [Stories](docs/stories.md) | Every test, as Given / When / Then: what the simulator is checked to do |
 | [Related projects](docs/related.md) | moto, ElasticMQ, goaws, LocalStack, and what their issue trackers showed |
 
 ## Contributing
