@@ -133,6 +133,7 @@ Held-out scenarios (40 scenarios, 329 calls; the engine was frozen before they w
 |---|---|
 | [Getting started](docs/getting-started.md) | Install, pytest fixtures, the clock, inspecting queues |
 | [Recipes](docs/recipes.md) | FIFO, dead-letter queues and redrive, batches, long polling, duplicates, regions, throttling |
+| [A pipeline with other simulators](https://github.com/phungmanhcuong/aws-lambda-simulator/blob/main/docs/recipes.md#a-pipeline-upload-queue-function-table) | An S3 upload, an SQS queue, a Lambda function and a DynamoDB table in one test |
 | [Migrating](docs/migrating.md) | From moto or LocalStack; using it next to moto |
 | [Reference](docs/reference.md) | The operations, `Simulator`, `Faults`, `QueueView`, queue attributes |
 | [Errors](docs/errors.md) | Which exception for which situation; batches; `NotSimulated` |
