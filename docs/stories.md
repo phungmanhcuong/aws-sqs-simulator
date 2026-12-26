@@ -86,22 +86,22 @@ generated parts equal what tools/gen_docs.py writes now, and the reference lists
 
 | Example | page | Result |
 |---|---|---|
-| README.md | README.md | ✅ |
-| CHANGELOG.md | CHANGELOG.md | ✅ |
-| CONTRIBUTING.md | CONTRIBUTING.md | ✅ |
-| SECURITY.md | SECURITY.md | ✅ |
-| docs/comparison.md | docs/comparison.md | ✅ |
-| docs/errors.md | docs/errors.md | ✅ |
-| docs/faq.md | docs/faq.md | ✅ |
-| docs/getting-started.md | docs/getting-started.md | ✅ |
-| docs/how-it-works.md | docs/how-it-works.md | ✅ |
-| docs/limits.md | docs/limits.md | ✅ |
-| docs/migrating.md | docs/migrating.md | ✅ |
-| docs/real-sqs-findings.md | docs/real-sqs-findings.md | ✅ |
-| docs/recipes.md | docs/recipes.md | ✅ |
-| docs/reference.md | docs/reference.md | ✅ |
-| docs/related.md | docs/related.md | ✅ |
-| docs/stories.md | docs/stories.md | ✅ |
+| README.md | /home/ec2-user/works/labs/2026-12-23-sim-improve/repos/aws-sqs-simulator/README.md | ✅ |
+| CHANGELOG.md | /home/ec2-user/works/labs/2026-12-23-sim-improve/repos/aws-sqs-simulator/CHANGELOG.md | ✅ |
+| CONTRIBUTING.md | /home/ec2-user/works/labs/2026-12-23-sim-improve/repos/aws-sqs-simulator/CONTRIBUTING.md | ✅ |
+| SECURITY.md | /home/ec2-user/works/labs/2026-12-23-sim-improve/repos/aws-sqs-simulator/SECURITY.md | ✅ |
+| docs/comparison.md | /home/ec2-user/works/labs/2026-12-23-sim-improve/repos/aws-sqs-simulator/docs/comparison.md | ✅ |
+| docs/errors.md | /home/ec2-user/works/labs/2026-12-23-sim-improve/repos/aws-sqs-simulator/docs/errors.md | ✅ |
+| docs/faq.md | /home/ec2-user/works/labs/2026-12-23-sim-improve/repos/aws-sqs-simulator/docs/faq.md | ✅ |
+| docs/getting-started.md | /home/ec2-user/works/labs/2026-12-23-sim-improve/repos/aws-sqs-simulator/docs/getting-started.md | ✅ |
+| docs/how-it-works.md | /home/ec2-user/works/labs/2026-12-23-sim-improve/repos/aws-sqs-simulator/docs/how-it-works.md | ✅ |
+| docs/limits.md | /home/ec2-user/works/labs/2026-12-23-sim-improve/repos/aws-sqs-simulator/docs/limits.md | ✅ |
+| docs/migrating.md | /home/ec2-user/works/labs/2026-12-23-sim-improve/repos/aws-sqs-simulator/docs/migrating.md | ✅ |
+| docs/real-sqs-findings.md | /home/ec2-user/works/labs/2026-12-23-sim-improve/repos/aws-sqs-simulator/docs/real-sqs-findings.md | ✅ |
+| docs/recipes.md | /home/ec2-user/works/labs/2026-12-23-sim-improve/repos/aws-sqs-simulator/docs/recipes.md | ✅ |
+| docs/reference.md | /home/ec2-user/works/labs/2026-12-23-sim-improve/repos/aws-sqs-simulator/docs/reference.md | ✅ |
+| docs/related.md | /home/ec2-user/works/labs/2026-12-23-sim-improve/repos/aws-sqs-simulator/docs/related.md | ✅ |
+| docs/stories.md | /home/ec2-user/works/labs/2026-12-23-sim-improve/repos/aws-sqs-simulator/docs/stories.md | ✅ |
 
 <details><summary>Details</summary>
 
@@ -132,8 +132,8 @@ generated parts equal what tools/gen_docs.py writes now, and the reference lists
 
 | Example | path | Result |
 |---|---|---|
-| docs/comparison.md | docs/comparison.md | ✅ |
-| README.md | README.md | ✅ |
+| docs/comparison.md | /home/ec2-user/works/labs/2026-12-23-sim-improve/repos/aws-sqs-simulator/docs/comparison.md | ✅ |
+| README.md | /home/ec2-user/works/labs/2026-12-23-sim-improve/repos/aws-sqs-simulator/README.md | ✅ |
 
 <details><summary>Details</summary>
 
